@@ -14,6 +14,7 @@
 module Kakehashi.Query.Eval
   ( Actual (..)
   , EvalPair (..)
+  , Population (..)
   , fetchActuals
   , fetchPool
   , samplePairs
@@ -30,7 +31,7 @@ import Data.Text (Text)
 import Kakehashi.Bolt (Pipe, Record, Value (..), queryP, run)
 
 import Kakehashi.Kanji (isKanjiWriting)
-import Kakehashi.Query.Homophone (commonSetReadings)
+import Kakehashi.Query.Homophone (commonFormSetReadings, commonSetReadings)
 
 -- | A real (lexeme writing → sign → Sinitic sense) pairing with its native sense.
 data Actual = Actual
@@ -56,16 +57,27 @@ data EvalPair = EvalPair
 
 -- Fetching -----------------------------------------------------------------
 
--- | Actual pairings over the homophone-common population, using SiniticSenses
+-- | Which writings are tested. 'Frequent': the frequent writings (kanji form
+-- and reading both tagged in JMdict) of the readings whose frequent writings
+-- form a set. 'RareReadings': a category of its own, the frequent kanji forms
+-- in a reading that is not marked frequent (合う read おう, 描く read かく),
+-- within the sets that arise when such readings count.
+data Population = Frequent | RareReadings
+  deriving (Eq, Show)
+
+-- | Actual pairings over the chosen population, using SiniticSenses
 -- of the given @source@ (@"unihan"@ modern, @"baxter-sagart"@ period). A sign's
 -- senses of that source are joined into one gloss. Only kanji writings take
 -- part ('isKanjiWriting'), as in the sets themselves: a form with numerals
 -- (１０月) is not a writing of the word.
-fetchActuals :: Pipe -> Text -> IO [Actual]
-fetchActuals pipe source = do
-  readings <- commonSetReadings pipe
+fetchActuals :: Pipe -> Population -> Text -> IO [Actual]
+fetchActuals pipe pop source = do
+  readings <- case pop of
+    Frequent     -> commonSetReadings pipe
+    RareReadings -> commonFormSetReadings pipe
   filter (isKanjiWriting . aOrth) . mapMaybe decodeActual <$> run pipe (queryP actualsCypher
-    (Map.fromList [("source", T source), ("readings", L (map T readings))]))
+    (Map.fromList [ ("source", T source), ("readings", L (map T readings))
+                  , ("frequent", B (pop == Frequent)) ]))
 
 -- Senses are ordered by entry and sense number as integers, so the native
 -- gloss is the first sense (a text sort puts sense 10 before sense 2). The
@@ -74,7 +86,8 @@ fetchActuals pipe source = do
 actualsCypher :: Text
 actualsCypher =
   "MATCH (l:Lexeme)-[:WRITTEN_WITH]->(s:Sign) \
-  \WHERE l.priority IS NOT NULL AND l.phonology IN $readings \
+  \WHERE l.priority IS NOT NULL AND coalesce(l.frequent, false) = $frequent \
+  \  AND l.phonology IN $readings \
   \  AND NOT coalesce(l.expression, false) \
   \MATCH (s)-[:HAS_SINITIC_SENSE]->(ss:SiniticSense) \
   \WHERE ss.source = $source AND ss.gloss IS NOT NULL \
@@ -126,7 +139,7 @@ sourceCoverage pipe source = do
 coverageCypher :: Text
 coverageCypher =
   "MATCH (l:Lexeme)-[:WRITTEN_WITH]->(s:Sign) \
-  \WHERE l.priority IS NOT NULL AND l.phonology IN $readings \
+  \WHERE coalesce(l.frequent, false) AND l.phonology IN $readings \
   \  AND NOT coalesce(l.expression, false) \
   \RETURN DISTINCT l.orthography AS orth, s.literal AS sign, \
   \       size([(s)-[:HAS_SINITIC_SENSE]->(ss:SiniticSense) WHERE ss.source = $source | ss]) > 0 \

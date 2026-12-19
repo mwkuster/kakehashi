@@ -39,7 +39,13 @@ kun reading (`stratum`, the rule of the RQ3 writing types): Sino-Japanese verbs,
 an on reading with する / ずる / じる / ぜる or す (愛する, 感じる, 記す), are
 left out.
 
-Subsets reported: all; common (JMdict ke_pri) writings only; by part of
+Common (frequent) writings: JMdict marks how common a word is on the kanji
+form (ke_pri) and on the reading (re_pri), and the tag is meant for the pair.
+A writing is common if both are tagged in one entry (合う read あう). A tagged
+kanji form in a reading without a tag (合う read おう, 描く read かく) is a
+category of its own: "common forms in any reading".
+
+Subsets reported: all; common writings only; common forms in any reading; by part of
 speech (verbs vs nouns); the sensitivity check without irregular, outdated
 and rarely used forms and readings; the raw count of spellings; and
 on-type vs kun-type readings (a reading is on-type if every member writing
@@ -153,8 +159,8 @@ def is_expression(entry, extra=frozenset()):
 
 
 def load_lexemes(path, expressions=False):
-    """(reading, orthography, pos set, common?, kanji-form tags, ent_seq, reading tags)
-    per (reading x kanji writing) and entry. Expression entries are skipped unless
+    """(reading, orthography, pos set, kanji form tagged common?, kanji-form tags,
+    ent_seq, reading tags, reading tagged common?) per (reading x kanji writing) and entry. Expression entries are skipped unless
     expressions=True."""
     text = Path(path).read_text(encoding="utf-8")
     extra = load_expression_list()
@@ -177,10 +183,11 @@ def load_lexemes(path, expressions=False):
                 continue
             restr = re.findall(r"<re_restr>(.*?)</re_restr>", re_)
             rinf = set(re.findall(r"<re_inf>&(.*?);</re_inf>", re_))
+            rpri = "<re_pri>" in re_
             for keb, pri, inf in kebs:
                 if restr and keb not in restr:
                     continue
-                out.append((reb, keb, pos, pri, inf, seq, rinf))
+                out.append((reb, keb, pos, pri, inf, seq, rinf, rpri))
     return out
 
 
@@ -343,6 +350,16 @@ def is_verb(pos):
     return any(re.match(r"v(1|2|4|5|k|n|r|z|-unspec)", p) for p in pos)
 
 
+def frequent(l):
+    """A common writing: JMdict tags the kanji form and the reading of the pair."""
+    return l[3] and l[7]
+
+
+def frequent_form(l):
+    """A kanji form tagged as common, in whatever reading (the wider category)."""
+    return l[3]
+
+
 IRREGULAR_FORMS = {"oK", "iK", "rK"}        # outdated / irregular / rarely used kanji form
 IRREGULAR_READINGS = {"ok", "ik", "rk"}     # the same for the kana form of a reading
 
@@ -402,12 +419,14 @@ def main():
         nv = native_verbs(lex, rd)
         return [
         ("all writings", lex),
-        ("common writings", [l for l in lex if l[3]]),
+        ("common writings", [l for l in lex if frequent(l)]),
         ("verbs (all)", [l for l in lex if is_verb(l[2])]),
-        ("verbs (common)", [l for l in lex if is_verb(l[2]) and l[3]]),
+        ("verbs (common)", [l for l in lex if is_verb(l[2]) and frequent(l)]),
         ("nouns (all)", [l for l in lex if is_noun(l[2])]),
         ("native-type verbs (single kanji)", nv),
-        ("native-type verbs, common", [l for l in nv if l[3]]),
+        ("native-type verbs, common", [l for l in nv if frequent(l)]),
+        ("common forms in any reading", [l for l in lex if frequent_form(l)]),
+        ("native-type verbs, common forms in any reading", [l for l in nv if frequent_form(l)]),
         ("all writings, without irregular forms and readings", [l for l in lex if usual(l)]),
         ("native-type verbs, without irregular forms and readings", [l for l in nv if usual(l)]),
         ]
@@ -422,9 +441,22 @@ def main():
     lines += ["", "Native-type verbs: verb writings with a single kanji that is read with a kun reading "
               "(the rule of the RQ3 writing types); Sino-Japanese verbs, an on reading with "
               "する/ずる/じる/ぜる or す (愛する, 感じる, 記す), are left out.",
+              "", "Common writings: JMdict tags both the kanji form (ke_pri) and the reading (re_pri) of "
+              "the pair. Common forms in any reading: the kanji form is tagged, the reading need not be "
+              "(合う read おう, 描く read かく); the difference between the two rows is a category of its own.",
               "", "Irregular forms and readings: kanji forms tagged oK / iK / rK and readings tagged "
               "ok / ik / rk (outdated, irregular or rarely used; 合う read おう). They count in every "
               "row but the last two."]
+    npairs = sum(1 for l in lex if is_kanji_writing(l[1]) and frequent_form(l))
+    nfreq = sum(1 for l in lex if is_kanji_writing(l[1]) and frequent(l))
+    wide, strict = unis["native-type verbs, common forms in any reading"], unis["native-type verbs, common"]
+    extra = sorted(set(wide) - set(strict))
+    more = sorted(r for r in set(wide) & set(strict) if wide[r] != strict[r])
+    lines += ["", f"Kanji writings with a tagged kanji form: {npairs:,}; with a tagged reading as well (common): "
+              f"{nfreq:,} ({nfreq / npairs:.1%}). Native-type verb sets that exist only through a common form in "
+              f"a reading that is not tagged: {len(extra)} ({' '.join(extra)}); sets that gain a character "
+              f"that way: {len(more)} (" + ", ".join(
+                  f"{r} +{''.join(sorted(''.join(x) for x in wide[r] - strict[r]))}" for r in more) + ")."]
     (da, ga), (dc, gc) = (distinct_sets(unis[k]) for k in
                           ("native-type verbs (single kanji)", "native-type verbs, common"))
     lines += ["", f"A set is a reading, not a verb. Native-type verb sets by distinct set of characters: "

@@ -43,7 +43,7 @@ import json
 import re
 from pathlib import Path
 
-from universe import load_lexemes, native_verbs, readings, signature, universe, usual
+from universe import frequent, frequent_form, load_lexemes, native_verbs, readings, signature, universe, usual
 
 KO_OTSU = set("きひみぎびけへめげべこそとのよろもごぞど")   # mirrors Kakehashi.OldJapanese
 
@@ -64,6 +64,13 @@ VERIFIED = {
     "いう": "言う いふ vs 結う ゆふ (いう a variant reading of 結う): medial h + iu > yū",
     "ゆう": "結う ゆふ vs 言う いふ (ゆう a variant reading of 言う): medial h + iu > yū",
     "おう": "負う・追う おふ vs 合う あふ (おう an irregular reading of 合う): medial h + au > ō",
+}
+# The characters on the two sides of each verified merger: a set shows the merger
+# only if it has a character of each side.
+SIDES = {
+    "える": ("得選撰獲", "彫鐫雕"), "おる": ("織", "居折"), "たえる": ("絶", "堪耐"),
+    "いる": ("入要射鋳煎炒", "居率"), "おす": ("押推", "食"),
+    "いう": ("言云謂", "結"), "ゆう": ("結", "言云謂"), "おう": ("負追逐生", "合"),
 }
 # Candidates rejected on review: Wiktionary lacks the historical spelling of one
 # member, which in fact matches the others.
@@ -187,10 +194,11 @@ def main():
     nv = native_verbs(lex, rd)
     subsets = [
         ("native-type verbs", nv),
-        ("native-type verbs, common", [l for l in nv if l[3]]),
+        ("native-type verbs, common", [l for l in nv if frequent(l)]),
+        ("native-type verbs, common forms in any reading", [l for l in nv if frequent_form(l)]),
         ("native-type verbs, without irregular forms and readings", [l for l in nv if usual(l)]),
     ]
-    susceptible = {}
+    susceptible, allsets = {}, {}
 
     def hist_of(reb, keb):
         """Historical spellings of a writing: explicit ones; else {reb} marked as
@@ -245,6 +253,7 @@ def main():
             if reb in sets and signature(keb) in sets[reb]:   # competing writings only
                 members[reb][signature(keb)].append(keb)
         stat = collections.Counter(); types = collections.Counter(); ko = collections.Counter()
+        allsets[name] = sets
         susc = susceptible[name] = sum(merger_susceptible(r) for r in sets)
         either = sum(merger_susceptible(r) or any(c in KO_OTSU for c in r) for r in sets)
         rows = []
@@ -257,7 +266,7 @@ def main():
                 types[t] += 1
             if st == "candidate":
                 rows.append((reb, len(sets[reb]), groups, ty, flagged))
-                if name == "native-type verbs, common":
+                if name == "native-type verbs, common forms in any reading":
                     split_readings[reb] = groups
                 if name == "native-type verbs":
                     split_readings.setdefault(("all", reb), groups)
@@ -298,12 +307,20 @@ def main():
     out += ["## Hand review", "", "Genuine later-merger sets:", ""]
     out += [f"- **{r}**: {v}" for r, v in VERIFIED.items()]
     out += ["", "Rejected candidates:", ""] + [f"- {r}: {v}" for r, v in REJECTED.items()]
-    n_common, n_all = susceptible["native-type verbs, common"], susceptible["native-type verbs"]
-    out += ["", f"All {n_common} merger-susceptible *common* sets were reviewed; apart from える, おる, たえる "
-            "and the three sets that arise through a variant reading (いう, ゆう, おう) their writings "
-            f"share one historical spelling. The {n_all - n_common} susceptible sets outside the common "
-            "subset were not reviewed beyond the automatic candidates. The spellings are the reviewer's, "
-            "not taken from a dictionary.", ""]
+    def shown(name):
+        """The verified sets that show their merger in a subset: a character of each side."""
+        u = allsets[name]
+        return [r for r, (a, b) in SIDES.items()
+                if r in u and any((c,) in u[r] for c in a) and any((c,) in u[r] for c in b)]
+    com, wide = "native-type verbs, common", "native-type verbs, common forms in any reading"
+    n_wide, n_all = susceptible[wide], susceptible["native-type verbs"]
+    out += ["", f"All {n_wide} merger-susceptible sets among common kanji forms in any reading were reviewed "
+            f"(of which {susceptible[com]} among common writings). Verified later-merger sets among common "
+            f"writings: {' '.join(shown(com)) or 'none'}; among common kanji forms in any reading: "
+            f"{' '.join(shown(wide))}; in all writings: {' '.join(shown('native-type verbs'))}. All other reviewed "
+            f"sets share one historical spelling. The {n_all - n_wide} susceptible sets outside were not "
+            "reviewed beyond the automatic candidates. The spellings are the reviewer's, not taken from a "
+            "dictionary.", ""]
     text = "\n".join(out) + "\n"
     if args.report:
         args.report.write_text(text, encoding="utf-8")

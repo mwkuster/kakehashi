@@ -27,7 +27,7 @@ import Kakehashi.Export.Worksheet (renderWorksheet, writeWorksheet)
 import Kakehashi.Query.Homophone
   (HomophoneFilter (..), HomophoneSet (..), Writing (..), discoverAll)
 import Kakehashi.Query.Eval
-  (EvalPair (..), fetchActuals, fetchPool, samplePairs, siniticSources, sourceCoverage)
+  (EvalPair (..), Population (..), fetchActuals, fetchPool, samplePairs, siniticSources, sourceCoverage)
 import qualified Kakehashi.Query.Lens as Lens
 import Kakehashi.Query.Report (corpusReport)
 import Kakehashi.Query.Worksheet (worksheetFor, wsRows)
@@ -63,6 +63,7 @@ data EvalOpts = EvalOpts
   , eoSource :: Text
   , eoSample :: Maybe Int
   , eoOut    :: Maybe FilePath
+  , eoRare   :: Bool
   }
 
 data WorksheetOpts = WorksheetOpts
@@ -83,6 +84,7 @@ data HomophonesOpts = HomophonesOpts
   , hoVerbs    :: Bool
   , hoJoyoOnly :: Bool
   , hoCommon   :: Bool
+  , hoCommonForms :: Bool
   , hoLimit    :: Maybe Int
   , hoCsv      :: Maybe FilePath
   , hoLatex    :: Maybe FilePath
@@ -172,7 +174,7 @@ simLoad f = withDefaultConnection $ \pipe -> do
 -- | Phase 3 slice 1: export the actual+control gloss-pair dataset for RQ3.
 evalPairs :: EvalOpts -> IO ()
 evalPairs o = withDefaultConnection $ \pipe -> do
-  actuals <- fetchActuals pipe (eoSource o)
+  actuals <- fetchActuals pipe (if eoRare o then RareReadings else Frequent) (eoSource o)
   pool    <- fetchPool pipe (eoSource o)
   let pairs = samplePairs (eoSeed o) (eoSample o) actuals pool
       csv   = T.unlines (evalHeader : map evalRow pairs)
@@ -310,6 +312,7 @@ homophones o = withDefaultConnection $ \pipe -> do
     , hfVerbs    = hoVerbs o
     , hfJoyoOnly = hoJoyoOnly o
     , hfCommon   = hoCommon o
+    , hfCommonForms = hoCommonForms o
     }
   let shown = maybe id take (hoLimit o) sets
   putStrLn $ "kakehashi: " <> show (length sets)
@@ -318,6 +321,7 @@ homophones o = withDefaultConnection $ \pipe -> do
           <> (if hoVerbs o then ", verbs" else "")
           <> (if hoJoyoOnly o then ", jōyō only" else "")
           <> (if hoCommon o then ", common only" else "")
+          <> (if hoCommonForms o then ", common kanji forms in any reading" else "")
   forM_ (take 25 shown) $ \hs ->
     TIO.putStrLn $ "  " <> hsPhonology hs <> " (" <> tshow (hsSize hs) <> "): "
                  <> T.intercalate " " (map wOrthography (hsWritings hs))
@@ -418,7 +422,11 @@ homophonesParser = HomophonesOpts
   <*> switch
         (long "joyo" <> help "Restrict to writings using only jōyō kanji")
   <*> switch
-        (long "common" <> help "Restrict to writings JMdict marks common (ke_pri)")
+        (long "common" <> help "Restrict to frequent writings: kanji form and reading \
+                               \both tagged in JMdict (ke_pri and re_pri)")
+  <*> switch
+        (long "common-forms" <> help "Restrict to kanji forms tagged in JMdict (ke_pri), \
+                                     \in any reading")
   <*> optional (option auto
         (long "limit" <> metavar "N" <> help "Keep only the top-N largest sets"))
   <*> optional (strOption
@@ -464,6 +472,9 @@ evalParser = EvalOpts
         (long "sample" <> metavar "N" <> help "Subsample N actual pairs (default: all)"))
   <*> optional (strOption
         (long "out" <> metavar "FILE" <> help "Write CSV to FILE (default: stdout)"))
+  <*> switch (long "rare-readings"
+        <> help "Export the category of its own: frequent kanji forms in a reading \
+                \that JMdict does not mark as frequent")
 
 worksheetParser :: Parser WorksheetOpts
 worksheetParser = WorksheetOpts

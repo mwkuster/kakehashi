@@ -11,7 +11,7 @@ applied by `kakehashi init-db`.
 |---|---|---|---|
 | `Sign` | `codepoint` | a kanji, with stroke count, grade, jōyō flag | KANJIDIC2 |
 | `Reading` | (value, type) | an *on* or *kun* reading, shared by every character that has it | KANJIDIC2 |
-| `Lexeme` | (reading, orthography) | one word in one kanji writing (測る), with POS and JMdict priority; search-only forms are skipped, and a pair listed in several JMdict entries is one Lexeme with the union of their tags | JMdict |
+| `Lexeme` | (reading, orthography) | one word in one kanji writing (測る), with POS and JMdict's frequency tags: `priority` (those of the kanji form, `ke_pri`), `readingPriority` (those of the reading, `re_pri`) and `frequent` (both tagged in one entry: the pair is common); search-only forms are skipped, and a pair listed in several JMdict entries is one Lexeme with the union of their tags | JMdict |
 | `Concept` | `entSeq:senseIndex` | one JMdict sense, with its English gloss | JMdict |
 | `SiniticSense` | `id` | a Chinese sense and reading of a character, tagged by `source` (`unihan`, `baxter-sagart`, `wiktionary`, …) | Unihan, Baxter–Sagart, any TSV via `ingest sinitic --as NAME` |
 | `Alignment` | `id` | a curated judgement that a native lexeme was attached to a sign by meaning, sound or both | `align` (curation TOML) |

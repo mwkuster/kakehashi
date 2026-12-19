@@ -1,4 +1,4 @@
-.PHONY: build test neo4j-up neo4j-down init-db ingest ingest-kanjidic ingest-jmdict ingest-unihan ingest-baxter-sagart bridge-kyujitai ingest-wiktionary rq3-wiktionary homophones homophones-paper worksheet curate align eval-pairs rq3-venv rq3 sim-load rq3-period fossil rq3-strata rq3-controls universe native-sets fig-rq3 rq3-overlap rq3-seeds report historical-kana graph-fingerprint clean
+.PHONY: build test neo4j-up neo4j-down init-db ingest ingest-kanjidic ingest-jmdict ingest-unihan ingest-baxter-sagart bridge-kyujitai ingest-wiktionary rq3-wiktionary rq3-rare homophones homophones-paper worksheet curate align eval-pairs rq3-venv rq3 sim-load rq3-period fossil rq3-strata rq3-controls universe native-sets fig-rq3 rq3-overlap rq3-seeds report historical-kana graph-fingerprint clean
 
 build:
 	cabal build all
@@ -112,6 +112,13 @@ fossil:
 PAIRS = data/eval_pairs.csv data/eval_pairs_bs.csv data/eval_pairs_wikt.csv
 $(PAIRS):
 	@echo "missing $@: run make eval-pairs, make rq3-period and make rq3-wiktionary first" >&2; exit 1
+
+# A category of its own: frequent kanji forms in a reading that JMdict does not mark
+# as frequent (合う read おう, 描く read かく), tested like the frequent writings
+# (modern glosses), by writing type.
+rq3-rare:
+	cabal run kakehashi -- eval-pairs --rare-readings --out data/eval_pairs_rare.csv
+	eval/.venv/bin/python eval/rq3_strata.py --pairs data/eval_pairs_rare.csv --report data/rq3_strata_rare.md
 
 # RQ3 split by writing type (kun vs on vs compounds), for all three Sinitic sources.
 rq3-strata: $(PAIRS)

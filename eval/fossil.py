@@ -25,7 +25,7 @@ VERB_ENDINGS = "うくぐすつぬぶむる"
 
 
 def load_written(jmdict):
-    """(keb, reb) pairs attested in JMdict, and the subset with a ke_pri tag.
+    """(keb, reb) pairs attested in JMdict, and the common ones (ke_pri and re_pri).
 
     A reading pairs only with the kanji forms it applies to (re_restr,
     re_nokanji), and search-only forms (kanji forms tagged sK, readings tagged
@@ -48,7 +48,7 @@ def load_written(jmdict):
                 if restr and keb not in restr:
                     continue
                 written.add((keb, reb))
-                if pri:
+                if pri and "<re_pri>" in r_ele:   # common: kanji form and reading both tagged
                     common.add((keb, reb))
     return written, common
 

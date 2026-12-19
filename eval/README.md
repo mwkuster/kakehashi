@@ -72,7 +72,12 @@ make rq3-strata          # -> data/rq3_strata{,_bs,_wikt}.md
 The report gives the Wilcoxon test as z (normal approximation) and log₁₀ p,
 since p itself underflows to 0.
 
-Result (2026-11-17, 0.2.4 rules): *kun* writings (1,248 pairs) win 93.6% / 89.0% / 96.3% (Unihan / Baxter–Sagart / Wiktionary), rank-biserial 0.971, z = 29.7; compounds 87.6% / 81.5% / 88.5%.
+Result (2026-12-19, release 0.2.6): *kun* writings (1,058 pairs) win 93.0% / 90.1% / 95.2% (Unihan / Baxter–Sagart / Wiktionary), rank-biserial 0.966, z = 27.2; compounds 87.7% / 81.0% / 88.1%.
+
+`make rq3-rare` runs the same test on a category of its own, the frequent kanji
+forms in a reading that JMdict does not mark as frequent (合う read おう, 描く read
+かく) → `data/rq3_strata_rare.md`. Result (2026-12-19): 948 pairs, of which 136
+*kun* writings win 94.9%.
 
 ## Stronger controls (`rq3_controls.py`), universe (`universe.py`), figure (`fig_rq3.py`)
 - `make rq3-controls` → `data/rq3_controls.md`: (A) each actual pair ranked against
@@ -80,23 +85,26 @@ Result (2026-11-17, 0.2.4 rules): *kun* writings (1,248 pairs) win 93.6% / 89.0%
   jōyō only); (B) within-set discrimination: own character vs the other characters
   of the same homophone set (kun writings, chance = 50%); (C) period re-anchoring:
   modern vs Old Chinese pool percentiles, with the regression-to-the-mean caveat.
-  Result (2026-11-17, Unihan): kun writings at the 93rd percentile on average; own character wins 86.6% of 1,594 within-set comparisons (355 sets).
+  Result (2026-12-19, Unihan): kun writings at the 93rd percentile on average; own character wins 85.0% of 1,256 within-set comparisons (309 sets).
   A set is a reading, so (B) mixes comparisons between different words (花 / 鼻) with
   comparisons between facets of one word; since 0.2.5 the report breaks it down by the
   kind of pair and by the similarity of the two native glosses. Result (2026-12-19,
-  Unihan): pairs of verbs 82.0% (672), neither a verb 89.1% (814), mixed 96.3% (108);
-  by fifths of native-gloss similarity 95.6 · 92.2 · 89.6 · 85.2 · 70.1%; native glosses
-  with cosine ≥ 0.5: 61.0% of 118. (C) also gives the single-control win rate of both
-  sources on the pairs they share (11,585: 87.9% modern, 82.3% Old Chinese).
+  Unihan): pairs of verbs 81.5% (642), neither a verb 87.4% (524), mixed 96.7% (90);
+  by fifths of native-gloss similarity 94.4 · 91.7 · 89.5 · 79.0 · 70.4%; native glosses
+  with cosine ≥ 0.5: 61.3% of 106. (C) also gives the single-control win rate of both
+  sources on the pairs they share (10,423: 88.0% modern, 81.8% Old Chinese).
 - `make universe` → `data/universe_report.md`: F5 universe from raw JMdict,
   search-only forms and expressions excluded, only kanji writings counted (kanji
   and kana: no numerals or symbols, １月), writings compared by which part of the
   reading their kanji stand for, a kanji shared by two runs taken to stand for
   the same part within one JMdict entry (20,929 readings; 874 native-type verb
-  sets, 184 among common writings; 628 without irregular, outdated and rarely used
-  forms and readings). The report also gives the counts before the competition and
+  sets, 178 among common writings; 628 without irregular, outdated and rarely used
+  forms and readings). Common writings are pairs of which JMdict tags the kanji
+  form and the reading; tagged kanji forms in any reading are reported as a
+  category of their own (2,993 readings against 2,728; 184 native-type sets
+  against 178). The report also gives the counts before the competition and
   expression rules (32,949; 1,015; 766) and the number of distinct sets of
-  characters among the native-type sets (698; among common writings 171).
+  characters among the native-type sets (698; among common writings 168).
   Native-type: single-kanji verb writings read with a kun reading (the rule of
   the RQ3 writing types, `universe.stratum`), so without Sino-Japanese verbs
   (感じる, 記す). Forms and readings that JMdict tags as irregular, outdated or
@@ -110,16 +118,16 @@ Result (2026-11-17, 0.2.4 rules): *kun* writings (1,248 pairs) win 93.6% / 89.0%
 ## Gloss circularity (`rq3_overlap.py`)
 `make rq3-overlap` → `data/rq3_overlap.md`: how often native and Sinitic glosses
 share an English content word (actual vs control), and the win rate after
-excluding every pair in which either side shares one. Result (2026-11-17, kun
-writings): shared word in 59% of actual pairs vs 0.6% of controls (Baxter–Sagart:
-50%); without shared words, 85.5% (Unihan, 505 pairs) / 79.2% (B&S, 485) still win.
+excluding every pair in which either side shares one. Result (2026-12-19, kun
+writings): shared word in 58% of actual pairs vs 0.7% of controls (Baxter–Sagart:
+48%); without shared words, 85.3% (Unihan, 441 pairs) / 81.4% (B&S, 424) still win.
 
 ## Seed stability (`rq3_seeds.py`)
 `make rq3-seeds` exports the pairs again with ten `eval-pairs` seeds per Sinitic
 source (the actual pairs stay the same; only the random controls change) →
 `data/rq3_seeds.md`: the share of actual pairs that beat their control, per seed
 and as a range. The pool-based and within-set tests draw nothing at random.
-Result (2026-11-17), *kun* writings over ten seeds: 91.7–94.5% (Unihan), 89.0–91.3% (Baxter–Sagart), 93.9–96.3% (Wiktionary); all writings vary by less than one point.
+Result (2026-12-19), *kun* writings over ten seeds: 92.0–93.4% (Unihan), 88.8–90.7% (Baxter–Sagart), 94.3–96.1% (Wiktionary); all writings vary by less than one point.
 
 ## Later kana mergers (`historical_kana.py`)
 `OldJapanese.hs` flags only the kō/otsu syllables of Old Japanese. Later sound
@@ -140,15 +148,15 @@ Many Wiktionary entries lack the historical spelling, so the script reports
 merger-aware hint would flag, checks the article's worked examples, and reruns
 the RQ3 win rate without the readings of the verified sets.
 
-Result (2026-12-19, release 0.2.5): of the 184 common native-type sets, 63
-contain a syllable a merger may have produced (70 contain a kō/otsu syllable),
-but only える (得 / 彫), おる (織 / 居・折) and たえる (絶 / 堪・耐) are genuine
-later-merger sets, plus いう, ゆう and おう through variant readings of 言う, 結う and
-合う (おう was added on a second review). In the full set: 16 candidates, 5 genuine
-(also いる 入 / 居・率 and おす 押 / 食), 11 rejected. The worked examples (はかる, とる,
-みる, なおす, こす, かく, きく) each have one historical spelling. RQ3 without the
-verified readings: unchanged (88.3%). The historical spellings of the review are the
-reviewer's own, not taken from a dictionary.
+Result (2026-12-19, release 0.2.6): of the 178 common native-type sets, 61
+contain a syllable a merger may have produced (68 contain a kō/otsu syllable).
+Genuine later-merger sets among them: おる (織 / 居・折) and たえる (絶 / 堪・耐), plus
+ゆう through a variant reading of 言う. The category of common kanji forms in any
+reading (184 sets, 63 susceptible) adds える (得 / 彫), いう and おう (合 / 負・追). In
+the full set: 16 candidates, 5 genuine (also いる 入 / 居・率 and おす 押 / 食), 11
+rejected. The worked examples (はかる, とる, みる, なおす, こす, かく, きく) each have one
+historical spelling. RQ3 without the verified readings: unchanged (88.3%). The
+historical spellings of the review are the reviewer's own, not taken from a dictionary.
 
 ## Graph fingerprint (`graph_fingerprint.py`)
 `make graph-fingerprint` → `data/fingerprint/`: one file per node label and per

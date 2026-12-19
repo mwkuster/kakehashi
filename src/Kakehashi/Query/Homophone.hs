@@ -26,8 +26,10 @@
 -- latter; a POS token prefix ('hfPos') is the general filter, but note that
 -- @"v"@ also matches the suru-noun tag @vs@ and the transitivity tags @vt@ /
 -- @vi@, i.e. Sino-Japanese nouns. 'hfJoyoOnly' restricts to jōyō kanji;
--- 'hfCommon' keeps only writings JMdict marks as common (@ke_pri@), which trims
--- archaic variants from a set.
+-- 'hfCommon' keeps only frequent writings, those of which JMdict tags both the
+-- kanji form (@ke_pri@) and the reading (@re_pri@), which trims archaic variants
+-- and rare readings from a set; 'hfCommonForms' keeps every tagged kanji form in
+-- any reading (合う read おう), the wider category.
 module Kakehashi.Query.Homophone
   ( HomophoneFilter (..)
   , defaultFilter
@@ -36,6 +38,7 @@ module Kakehashi.Query.Homophone
   , RawWriting (..)
   , discoverAll
   , commonSetReadings
+  , commonFormSetReadings
   , refineSet
   ) where
 
@@ -85,7 +88,10 @@ data HomophoneFilter = HomophoneFilter
   , hfPos      :: !(Maybe Text)  -- ^ keep Lexemes with a POS token starting with this
   , hfVerbs    :: !Bool          -- ^ keep only Lexemes with a verb conjugation class
   , hfJoyoOnly :: !Bool          -- ^ keep only Lexemes written wholly in jōyō kanji
-  , hfCommon   :: !Bool          -- ^ keep only Lexemes JMdict marks common (ke_pri)
+  , hfCommon   :: !Bool          -- ^ keep only frequent Lexemes: kanji form and reading
+                                 --   both carry a JMdict frequency tag (ke_pri, re_pri)
+  , hfCommonForms :: !Bool       -- ^ keep Lexemes whose kanji form is tagged (ke_pri),
+                                 --   in any reading (合う read おう)
   }
   deriving (Eq, Show)
 
@@ -96,6 +102,7 @@ defaultFilter = HomophoneFilter
   , hfVerbs    = False
   , hfJoyoOnly = False
   , hfCommon   = False
+  , hfCommonForms = False
   }
 
 discoverAll :: Pipe -> HomophoneFilter -> IO [HomophoneSet]
@@ -110,6 +117,7 @@ discoverAll pipe hf = do
       , ("verbs",    B (hfVerbs hf))
       , ("joyoOnly", B (hfJoyoOnly hf))
       , ("common",   B (hfCommon hf))
+      , ("commonForms", B (hfCommonForms hf))
       ]
 
 -- | Readings whose JMdict-common writings form a homophone-by-writing set
@@ -119,6 +127,12 @@ discoverAll pipe hf = do
 commonSetReadings :: Pipe -> IO [Text]
 commonSetReadings pipe =
   map hsPhonology <$> discoverAll pipe defaultFilter { hfCommon = True }
+
+-- | The wider category: readings whose frequent kanji forms make a set when
+-- they also count in a reading that is not itself marked frequent.
+commonFormSetReadings :: Pipe -> IO [Text]
+commonFormSetReadings pipe =
+  map hsPhonology <$> discoverAll pipe defaultFilter { hfCommonForms = True }
 
 -- | Prefilter at orthography count ≥ minSize: safe because distinct-kanji count
 -- ≤ orthography count, so no genuine set is dropped here. The exact
@@ -138,7 +152,8 @@ cypher =
   \  AND ((NOT $verbs) \
   \       OR ANY(p IN split(coalesce(l.pos, ''), ',') \
   \              WHERE p =~ 'v(1|2|4|5|k|n|r|z|-unspec).*')) \
-  \  AND ((NOT $common) OR coalesce(l.priority, '') <> '') \
+  \  AND ((NOT $common) OR coalesce(l.frequent, false)) \
+  \  AND ((NOT $commonForms) OR coalesce(l.priority, '') <> '') \
   \  AND ((NOT $joyoOnly) \
   \       OR size([(l)-[:WRITTEN_WITH]->(s:Sign) WHERE s.joyo | s]) \
   \          = coalesce(l.kanjiCount, -1)) \

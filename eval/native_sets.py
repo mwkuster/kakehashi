@@ -1,8 +1,8 @@
 """List of the native-type verb sets of the homophone-by-writing universe (F5).
 
-`universe.py` counts the native-type verb sets (1,044 in all, 187 among common
-writings, 803 without outdated, irregular and rarely used kanji forms, for the
-JMdict snapshot of the article). This script lists them, with the same
+`universe.py` counts the native-type verb sets (in all, among common writings,
+among common kanji forms in any reading, and without outdated, irregular and
+rarely used forms and readings). This script lists them, with the same
 selection, so the counts can be looked up set by set:
 
   * a set = a reading with >= 2 kanji signatures among its verb writings;
@@ -30,8 +30,8 @@ import collections
 import re
 from pathlib import Path
 
-from universe import (is_kanji_writing, kata_to_hira, load_lexemes, native_verbs, readings, signature,
-                      universe, usual)
+from universe import (frequent, frequent_form, is_kanji_writing, kata_to_hira, load_lexemes, native_verbs,
+                      readings, signature, universe, usual)
 
 GLOSS_WIDTH = 48
 
@@ -112,33 +112,36 @@ def main():
     # the selection of universe.py (main), unchanged
     nv = native_verbs(lex, rd)
     u_all = universe(nv)
-    u_com = universe([l for l in nv if l[3]])
+    u_com = universe([l for l in nv if frequent(l)])
+    u_wide = universe([l for l in nv if frequent_form(l)])       # common forms in any reading
     u_usual = universe([l for l in nv if usual(l)])
 
-    # reading -> kanji -> {writings: [(orth, common)], common, usual, gloss}
+    # reading -> kanji -> {writings: {orth: level}, usual, gloss}; level 2 = common writing
+    # (kanji form and reading tagged), 1 = common form in a reading that is not tagged, 0 = other
     sets = {r: collections.OrderedDict() for r in u_all}
     for l in nv:
-        reb, keb, pos, pri = l[:4]
+        reb, keb = l[:2]
         if reb not in sets or not is_kanji_writing(keb) or signature(keb) not in u_all[reb]:
             continue                                                # competing kanji writings only
         d = sets[reb].setdefault(signature(keb)[0],
-                                 {"writings": [], "common": False, "usual": False, "gloss": None})
-        if keb not in [w for w, _ in d["writings"]]:
-            d["writings"].append((keb, pri))
-        d["common"] |= pri
+                                 {"writings": collections.OrderedDict(), "usual": False, "gloss": None})
+        level = 2 if frequent(l) else (1 if frequent_form(l) else 0)
+        d["writings"][keb] = max(level, d["writings"].get(keb, 0))
         d["usual"] |= usual(l)
         if d["gloss"] is None:
             d["gloss"] = gloss.get((reb, keb), "")
     for r in u_all:
         assert len(sets[r]) == len(u_all[r]), r
 
-    def cell(reb, common_only=False):
+    def cell(reb, within=None, least=0):
+        """The characters of a set with their writings. within: only the characters of
+        that universe's set; least: only writings of at least that level."""
         parts = []
         for k, d in sets[reb].items():
-            if common_only and (k,) not in u_com[reb]:
+            if within is not None and (k,) not in within[reb]:
                 continue
-            ws = [w if common_only else (f"**{w}**" if pri else w)
-                  for w, pri in d["writings"] if pri or not common_only]
+            show = lambda w, lv: w if least == 2 else (f"**{w}**" if lv == 2 else (w + "†" if lv == 1 else w))
+            ws = [show(w, lv) for w, lv in d["writings"].items() if lv >= least]
             g = d["gloss"].replace("|", "/")
             if len(g) > GLOSS_WIDTH:
                 g = g[:GLOSS_WIDTH - 2].rstrip("; ,") + "…"
@@ -152,6 +155,7 @@ def main():
         "selection of `universe.py`.", "",
         f"- native-type verb sets: {len(u_all):,}",
         f"- among common writings: {len(u_com):,}",
+        f"- among common kanji forms in any reading (a category of its own): {len(u_wide):,}",
         f"- without outdated, irregular and rarely used kanji forms and readings (oK/iK/rK, ok/ik/rk): {len(u_usual):,}", "",
         "A set is a reading with at least two different kanji among its verb writings, each "
         "writing using a single kanji with okurigana; Sino-Japanese verbs (愛する, 感じる, 記す) and "
@@ -161,7 +165,8 @@ def main():
         "phrases that JMdict tags as verbs (コーヒーを入れる). The list mixes single-word "
         "splits, distinct words and Old Japanese artefacts; nothing is classified.", "",
         "Each character is given with its writings and the first sense of the first JMdict "
-        "entry that has the writing. **Bold**: common writing (ke_pri). °: character found only "
+        "entry that has the writing. **Bold**: common writing (JMdict tags the kanji form and the "
+        "reading). †: common kanji form in a reading that is not tagged. °: character found only "
         f"in irregular, outdated or rare forms or readings. ★: set also counted among common writings. Glosses are cut at "
         f"about {GLOSS_WIDTH - 3} characters.", "",
         f"## The {len(u_com)} sets among common writings", "",
@@ -169,7 +174,19 @@ def main():
         "| reading | | n | characters (common writings) |", "|---|---|---|---|",
     ]
     for r in sorted(u_com, key=lambda r: (-len(u_com[r]), r)):
-        lines.append(f"| {r} | *{romaji(r)}* | {len(u_com[r])} | {cell(r, common_only=True)} |")
+        lines.append(f"| {r} | *{romaji(r)}* | {len(u_com[r])} | {cell(r, within=u_com, least=2)} |")
+
+    # the category of its own: sets among common kanji forms that need a reading without a tag
+    extra = sorted(set(u_wide) - set(u_com))
+    more = sorted(r for r in set(u_wide) & set(u_com) if u_wide[r] != u_com[r])
+    lines += ["", "## Common kanji forms in a reading that is not marked common", "",
+              f"A category of its own: the kanji form is common, the reading is not tagged (合う read おう, "
+              f"描く read かく). {len(extra)} sets exist only in this way, {len(more)} sets of the list above "
+              "gain a character. † marks the writings concerned.", "",
+              "| reading | | n | | characters (common kanji forms) |", "|---|---|---|---|---|"]
+    for r in extra + more:
+        lines.append(f"| {r} | *{romaji(r)}* | {len(u_wide[r])} | {'new set' if r in extra else 'more characters'} "
+                     f"| {cell(r, within=u_wide, least=1)} |")
 
     groups = collections.OrderedDict((h, []) for h, _ in ROWS)
     groups["other"] = []

@@ -159,17 +159,23 @@ targets. Outputs land in `data/`.
 | result | command | output |
 |---|---|---|
 | homophone-by-writing universe and its subsets | `make universe` | `universe_report.md` |
-| list of the native-type verb sets (874 / 184 / 628) | `make native-sets` | `native_sets.md` |
+| list of the native-type verb sets (874 / 178 / 628) | `make native-sets` | `native_sets.md` |
 | RQ3, modern glosses (Unihan) | `make eval-pairs rq3` | `rq3_report.md` |
 | RQ3, Old Chinese glosses (Baxter–Sagart) | `make rq3-period` | `rq3_report_bs.md` |
 | RQ3, Wiktionary glosses | `make rq3-wiktionary` | `rq3_report_wikt.md` |
 | RQ3 by writing type (*kun* / *on* / compounds) | `make rq3-strata` | `rq3_strata{,_bs,_wikt}.md` |
+| RQ3 for frequent kanji forms in a reading that is not marked frequent (a category of its own) | `make rq3-rare` | `rq3_strata_rare.md` |
 | RQ3 with pool and within-set controls | `make rq3-controls` | `rq3_controls.md` |
 | RQ3 without shared gloss words (circularity check) | `make rq3-overlap` | `rq3_overlap.md` |
 | stability of the random controls across seeds | `make rq3-seeds` | `rq3_seeds.md` |
 | distribution figure data | `make fig-rq3` | `fig_rq3_hist.csv` |
 | encoding vs decoding (gloss readings) | `make fossil` | `fossil_report.md` |
 | later kana mergers (wo/o, wi/i, we/e, medial h) in the native-type sets | `make historical-kana` | `historical_kana.md` |
+
+*Frequent* (common) writings are pairs of which JMdict tags both the kanji form (`ke_pri`)
+and the reading (`re_pri`). Since 0.2.6 the graph stores this as `Lexeme.frequent`; a graph
+built with an earlier version needs `make ingest-jmdict` once more. A tagged kanji form in a
+reading without a tag (合う read おう) is kept as a category of its own.
 
 `universe`, `native-sets` and `fossil` read the raw files directly and need no database.
 `historical-kana` reads the raw files for the sets, but its RQ3 check needs

@@ -11,6 +11,12 @@
 -- in several entries becomes one Lexeme with the union of their POS and
 -- priority tags and of their senses ('mergeLexemes').
 --
+-- JMdict marks how common a word is on the kanji form (@ke_pri@) and on the
+-- reading (@re_pri@); the tag is meant for the pair. A Lexeme is 'plFrequent'
+-- if in some entry both its kanji form and its reading carry such a tag: 合う
+-- read あう is frequent, 合う read おう (no @re_pri@) is a frequent form in a
+-- reading that is not marked frequent.
+--
 -- Expressions are flagged ('plExpression'): entries whose first sense is tagged
 -- @exp@ (コーヒーを入れる), plus the entries listed in
 -- @mappings/expressions.tsv@ (目につく, tagged v5k). The homophone-by-writing
@@ -60,6 +66,8 @@ data PLexeme = PLexeme
   , plOrthography :: !Text
   , plPos         :: !(Maybe Text)
   , plPriority    :: !(Maybe Text)  -- ^ this writing's @ke_pri@ tags (news1, ichi1, …)
+  , plReadingPriority :: !(Maybe Text)  -- ^ the reading's @re_pri@ tags
+  , plFrequent    :: !Bool  -- ^ kanji form and reading are both tagged in one entry
   , plSigns       :: ![Int]
   , plConcepts    :: ![(Text, Text)]  -- ^ (conceptId, gloss) senses this writing means
   , plExpression  :: !Bool  -- ^ an expression: the entry's first sense is tagged @exp@
@@ -94,11 +102,14 @@ parseEntry extra e =
       , plOrthography = keb
       , plPos         = pos
       , plPriority    = joinTags (Map.findWithDefault [] keb priorities)
+      , plReadingPriority = joinTags rePri
+      , plFrequent    = not (null (Map.findWithDefault [] keb priorities)) && not (null rePri)
       , plSigns       = kanjiCodepoints keb
       , plConcepts    = [ (senseId s, senseGloss s) | s <- senses, applies keb reb s ]
       , plExpression  = expression
       }
   | r          <- e $/ element "r_ele"
+  , let rePri = r $/ element "re_pri" &/ content
   , (reb, keb) <- rElePairs kebs r
   ]
   where
@@ -177,6 +188,8 @@ mergeLexemes ls =
     combine a b = a
       { plPos      = unionTags (plPos a) (plPos b)
       , plPriority = unionTags (plPriority a) (plPriority b)
+      , plReadingPriority = unionTags (plReadingPriority a) (plReadingPriority b)
+      , plFrequent = plFrequent a || plFrequent b
       , plConcepts = nubOrdOn fst (plConcepts a <> plConcepts b)
       , plExpression = plExpression a && plExpression b
       }
@@ -255,7 +268,8 @@ lexemeCypher =
   "UNWIND $rows AS row \
   \MERGE (l:Lexeme {phonology: row.phonology, orthography: row.orthography}) \
   \SET l.pos = row.pos, l.priority = row.priority, l.kanjiCount = size(row.signs), \
-  \    l.expression = row.expression \
+  \    l.expression = row.expression, l.readingPriority = row.readingPriority, \
+  \    l.frequent = row.frequent \
   \WITH l, row \
   \UNWIND row.signs AS cp \
   \MATCH (s:Sign {codepoint: cp}) \
@@ -278,6 +292,8 @@ lexRow l = M $ Map.fromList
   , ("orthography", T (plOrthography l))
   , ("pos",         maybe (N ()) T (plPos l))
   , ("priority",    maybe (N ()) T (plPriority l))
+  , ("readingPriority", maybe (N ()) T (plReadingPriority l))
+  , ("frequent",    B (plFrequent l))
   , ("signs",       L (map I (plSigns l)))
   , ("expression",  B (plExpression l))
   , ("concepts",    L [ M (Map.fromList [("id", T cid), ("gloss", T g)])

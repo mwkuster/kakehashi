@@ -435,6 +435,17 @@ main = hspec $ do
         ls = either (const []) id (lexemesFromText doc)
     it "skips search-only kanji forms and readings, and readings restricted to them" $
       [ (plPhonology l, plOrthography l) | l <- ls ] `shouldBe` [("はかる", "測る")]
+    it "marks a pair as frequent only if kanji form and reading are both tagged" $ do
+      let entry reb = TL.concat
+            [ "<JMdict><entry><ent_seq>3</ent_seq>"
+            , "<k_ele><keb>合う</keb><ke_pri>ichi1</ke_pri></k_ele>"
+            , "<r_ele><reb>あう</reb><re_pri>ichi1</re_pri></r_ele>"
+            , "<r_ele><reb>おう</reb></r_ele>"
+            , "<sense><pos>&v5u;</pos><gloss>to meet</gloss></sense></entry></JMdict>" ]
+          got = [ (plPhonology l, plFrequent l, plPriority l, plReadingPriority l)
+                | l <- either (const []) id (lexemesFromText (entry ())) ]
+      got `shouldBe` [ ("あう", True, Just "ichi1", Just "ichi1"), ("おう", False, Just "ichi1", Nothing) ]
+      map plFrequent ls `shouldBe` [False]      -- 測る above: no re_pri on its reading
     it "merges a (reading, writing) pair listed in two entries" $ do
       map plPriority ls `shouldBe` [Just "news1,ichi1"]
       map plPos ls      `shouldBe` [Just "v5r,vt"]

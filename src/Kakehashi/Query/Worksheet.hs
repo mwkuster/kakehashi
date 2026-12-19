@@ -73,7 +73,7 @@ worksheetFor pipe common reading = do
 cypher :: Text
 cypher =
   "MATCH (l:Lexeme {phonology: $reading}) \
-  \WHERE ((NOT $common) OR coalesce(l.priority, '') <> '') \
+  \WHERE ((NOT $common) OR coalesce(l.frequent, false)) \
   \OPTIONAL MATCH (l)-[:MEANS]->(c:Concept) \
   \WITH l, c ORDER BY toInteger(split(c.id, ':')[0]), toInteger(split(c.id, ':')[1]) \
   \WITH l, head(collect(c.gloss)) AS native, head(collect(c.id)) AS conceptId \
