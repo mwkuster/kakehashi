@@ -43,7 +43,7 @@ import json
 import re
 from pathlib import Path
 
-from universe import load_lexemes, load_readings, signature, sino_verb, universe
+from universe import load_lexemes, native_verbs, readings, signature, universe, usual
 
 KO_OTSU = set("きひみぎびけへめげべこそとのよろもごぞど")   # mirrors Kakehashi.OldJapanese
 
@@ -52,8 +52,9 @@ def merger_susceptible(reading):
     """Could a later merger have produced this modern spelling?"""
     return (any(c in "おいえじず" for c in reading)
             or any(c in "わうぁぃぅぇぉ" for c in reading[1:]))
-# Hand review (2026-11-07) of every candidate and of all 63 merger-susceptible
-# common native-type verb sets.  Genuine later-merger sets, with the evidence:
+# Hand review (2026-11-07; おう added on the recheck of 2026-12-19) of every
+# candidate and of all merger-susceptible common native-type verb sets.  Genuine
+# later-merger sets, with the evidence:
 VERIFIED = {
     "える": "得る える (ア行) vs 彫る ゑる: we/e",
     "おる": "織る おる vs 居る・折る をる: wo/o",
@@ -62,6 +63,7 @@ VERIFIED = {
     "おす": "押す・推す おす vs 食す をす: wo/o (食す not common-tagged)",
     "いう": "言う いふ vs 結う ゆふ (いう a variant reading of 結う): medial h + iu > yū",
     "ゆう": "結う ゆふ vs 言う いふ (ゆう a variant reading of 言う): medial h + iu > yū",
+    "おう": "負う・追う おふ vs 合う あふ (おう an irregular reading of 合う): medial h + au > ō",
 }
 # Candidates rejected on review: Wiktionary lacks the historical spelling of one
 # member, which in fact matches the others.
@@ -174,7 +176,7 @@ def main():
     ap.add_argument("--report", default=None, type=Path)
     args = ap.parse_args()
     lex = load_lexemes(args.data / "JMdict_e")
-    on, _ = load_readings(args.data / "kanjidic2.xml")
+    rd = readings(args.data / "kanjidic2.xml")
     hist = load_historical(args.data / "kaikki-Japanese.jsonl")
     by_reading_char = collections.defaultdict(set)      # fallback: (reading, first kanji)
     for (r, w), hs in hist.items():
@@ -182,16 +184,13 @@ def main():
         if len(s) == 1:
             by_reading_char[(r, s[0])] |= hs
 
-    is_verb = lambda pos: any(re.match(r"v(1|2|4|5|k|n|r|z|-unspec)", p) for p in pos)
-    usual = lambda l: not l[4] & {"oK", "iK", "rK"}
-    single_verb = lambda l: (is_verb(l[2]) and len(signature(l[1])) == 1
-                             and not sino_verb(l[0], l[1], on))
-    nv = [l for l in lex if single_verb(l)]
+    nv = native_verbs(lex, rd)
     subsets = [
         ("native-type verbs", nv),
         ("native-type verbs, common", [l for l in nv if l[3]]),
-        ("native-type verbs, without oK/iK/rK", [l for l in nv if usual(l)]),
+        ("native-type verbs, without irregular forms and readings", [l for l in nv if usual(l)]),
     ]
+    susceptible = {}
 
     def hist_of(reb, keb):
         """Historical spellings of a writing: explicit ones; else {reb} marked as
@@ -246,7 +245,7 @@ def main():
             if reb in sets and signature(keb) in sets[reb]:   # competing writings only
                 members[reb][signature(keb)].append(keb)
         stat = collections.Counter(); types = collections.Counter(); ko = collections.Counter()
-        susc = sum(merger_susceptible(r) for r in sets)
+        susc = susceptible[name] = sum(merger_susceptible(r) for r in sets)
         either = sum(merger_susceptible(r) or any(c in KO_OTSU for c in r) for r in sets)
         rows = []
         for reb in sorted(sets):
@@ -299,9 +298,12 @@ def main():
     out += ["## Hand review", "", "Genuine later-merger sets:", ""]
     out += [f"- **{r}**: {v}" for r, v in VERIFIED.items()]
     out += ["", "Rejected candidates:", ""] + [f"- {r}: {v}" for r, v in REJECTED.items()]
-    out += ["", "All 63 merger-susceptible *common* sets were reviewed; apart from える, おる, たえる, "
-            "いう and ゆう their writings share one historical spelling. The 274 susceptible sets "
-            "outside the common subset were not reviewed beyond the automatic candidates.", ""]
+    n_common, n_all = susceptible["native-type verbs, common"], susceptible["native-type verbs"]
+    out += ["", f"All {n_common} merger-susceptible *common* sets were reviewed; apart from える, おる, たえる "
+            "and the three sets that arise through a variant reading (いう, ゆう, おう) their writings "
+            f"share one historical spelling. The {n_all - n_common} susceptible sets outside the common "
+            "subset were not reviewed beyond the automatic candidates. The spellings are the reviewer's, "
+            "not taken from a dictionary.", ""]
     text = "\n".join(out) + "\n"
     if args.report:
         args.report.write_text(text, encoding="utf-8")

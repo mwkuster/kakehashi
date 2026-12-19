@@ -16,7 +16,8 @@ stratum:
   compound       two or more kanji (mostly Sino-Japanese), or a
                  reduplication with 々 (人々, 段々)
 
-A one-kanji writing is a *kun* writing if the kanji's share of the reading
+The rule (`universe.stratum`, shared with the native-type verb sets): a
+one-kanji writing is a *kun* writing if the kanji's share of the reading
 (`universe.kanji_spans`) together with the kana after it is one of the
 character's kun readings in KANJIDIC2 (死ぬ: し + ぬ = し.ぬ), or, failing
 that, if the share is not one of its on readings (allowing the sokuon form
@@ -36,8 +37,6 @@ log10 p, since p itself underflows to 0 at these sample sizes.
 """
 
 import argparse
-import collections
-import re
 from pathlib import Path
 
 import numpy as np
@@ -45,59 +44,7 @@ import pandas as pd
 from scipy.stats import norm, rankdata, wilcoxon
 
 from embed import embed, model_name
-from universe import VOICE, is_kanji, kanji_spans, kata_to_hira, sino_verb
-
-# on: kanji -> on readings (hiragana); kun: kanji -> kun readings as whole words
-# (はか.る -> はかる, -こ -> こ)
-Readings = collections.namedtuple("Readings", "on kun")
-
-
-def readings(kanjidic):
-    text = Path(kanjidic).read_text(encoding="utf-8")
-    on, kun = {}, {}
-    for m in re.finditer(r"<character>.*?</character>", text, re.S):
-        c = m.group(0)
-        lit = re.search(r"<literal>(.*?)</literal>", c).group(1)
-        on[lit] = {kata_to_hira(r) for r in re.findall(r'r_type="ja_on">(.*?)<', c)}
-        kun[lit] = {r.replace(".", "").strip("-") for r in re.findall(r'r_type="ja_kun">(.*?)<', c)}
-    return Readings(on, kun)
-
-
-def on_reading(share, kanji, rd, prefixed):
-    """Is `share` an on reading of the kanji, allowing the sokuon form (察 さつ ->
-    さっ) and, after a kana prefix, rendaku (ご飯 はん -> ばん)?"""
-    for o in rd.on.get(kanji, ()):
-        forms = {o}
-        if o[-1] in "くつちき":
-            forms.add(o[:-1] + "っ")
-        if prefixed and o[0] in VOICE:
-            forms.add(VOICE[o[0]] + o[1:])
-        if share in forms:
-            return True
-    return False
-
-
-def stratum(orth, reading, rd):
-    ks = [c for c in orth if is_kanji(c)]
-    if len(ks) >= 2 or "々" in orth:
-        return "compound"
-    label = "kun-single" if len(orth) == 1 else "kun-okurigana"
-    spans = kanji_spans(reading, orth)
-    if spans is None:                     # kana do not match the reading: by shape
-        if len(orth) == 1:
-            return "on-single" if reading in rd.on.get(orth, ()) else "kun-single"
-        return "on-single" if sino_verb(reading, orth, rd.on) else label
-    run, s, e = spans[0]
-    hira = kata_to_hira(reading)
-    share = hira[s:e]
-    i = orth.index(run)
-    prefix, suffix = orth[:i], kata_to_hira(orth[i + len(run):])
-    kun = rd.kun.get(ks[0], ())
-    if share in kun or share + suffix in kun:
-        return label
-    if on_reading(share, ks[0], rd, bool(prefix)):
-        return "on-single"
-    return label
+from universe import Readings, on_reading, readings, stratum  # noqa: F401  (the rule lives in universe.py)
 
 
 def stats(piv):

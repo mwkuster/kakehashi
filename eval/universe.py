@@ -30,9 +30,18 @@ the counts can be split further:
   * a reading belongs to the universe if >= 2 distinct signatures remain
     among its competing writings.
 
+Forms and readings that JMdict tags as irregular, outdated or rarely used
+(kanji forms oK / iK / rK, readings ok / ik / rk: 合う read おう) count, like
+any other; a sensitivity check leaves both out.
+
+Native-type verbs are verb writings with a single kanji that is read with a
+kun reading (`stratum`, the rule of the RQ3 writing types): Sino-Japanese verbs,
+an on reading with する / ずる / じる / ぜる or す (愛する, 感じる, 記す), are
+left out.
+
 Subsets reported: all; common (JMdict ke_pri) writings only; by part of
-speech (verbs vs nouns); a sensitivity check without outdated, irregular and
-rarely used kanji forms (oK / iK / rK); the raw count of spellings; and
+speech (verbs vs nouns); the sensitivity check without irregular, outdated
+and rarely used forms and readings; the raw count of spellings; and
 on-type vs kun-type readings (a reading is on-type if every member writing
 reads as the concatenation of on readings of its kanji, kun-type if every
 member is a single kanji not so segmentable; otherwise mixed).
@@ -76,8 +85,9 @@ SINO_VERB_TAILS = ("する", "ずる", "じる", "ぜる")
 def sino_verb(reb, keb, on):
     """Is a one-kanji writing a Sino-Japanese verb: an on reading of the kanji
     followed by する/ずる/じる/ぜる (愛する あいする, 感じる かんじる, 察する さっする)?
-    One-mora す forms (期す きす) are not detected, because the same shape occurs
-    in native verbs (差す さす)."""
+    One-mora す forms (期す きす) are not detected here, because the same shape
+    occurs in native verbs (差す さす); `stratum` tells them apart by the kun
+    readings of the character and is what the analyses use."""
     sig = signature(keb)
     if len(sig) != 1 or not keb.startswith(sig[0]):
         return False
@@ -143,8 +153,9 @@ def is_expression(entry, extra=frozenset()):
 
 
 def load_lexemes(path, expressions=False):
-    """(reading, orthography, pos set, common?, kanji-form tags, ent_seq) per (reading x
-    kanji writing) and entry. Expression entries are skipped unless expressions=True."""
+    """(reading, orthography, pos set, common?, kanji-form tags, ent_seq, reading tags)
+    per (reading x kanji writing) and entry. Expression entries are skipped unless
+    expressions=True."""
     text = Path(path).read_text(encoding="utf-8")
     extra = load_expression_list()
     out = []
@@ -165,10 +176,11 @@ def load_lexemes(path, expressions=False):
             if "<re_nokanji" in re_ or "<re_inf>&sk;</re_inf>" in re_:   # search-only reading
                 continue
             restr = re.findall(r"<re_restr>(.*?)</re_restr>", re_)
+            rinf = set(re.findall(r"<re_inf>&(.*?);</re_inf>", re_))
             for keb, pri, inf in kebs:
                 if restr and keb not in restr:
                     continue
-                out.append((reb, keb, pos, pri, inf, seq))
+                out.append((reb, keb, pos, pri, inf, seq, rinf))
     return out
 
 
@@ -263,6 +275,101 @@ def universe(lexemes):
     return out
 
 
+# ---- writing types: is a one-kanji writing read with a kun or an on reading?
+
+# on: kanji -> on readings (hiragana); kun: kanji -> kun readings as whole words
+# (はか.る -> はかる, -こ -> こ)
+Readings = collections.namedtuple("Readings", "on kun")
+
+
+def readings(kanjidic):
+    text = Path(kanjidic).read_text(encoding="utf-8")
+    on, kun = {}, {}
+    for m in re.finditer(r"<character>.*?</character>", text, re.S):
+        c = m.group(0)
+        lit = re.search(r"<literal>(.*?)</literal>", c).group(1)
+        on[lit] = {kata_to_hira(r) for r in re.findall(r'r_type="ja_on">(.*?)<', c)}
+        kun[lit] = {r.replace(".", "").strip("-") for r in re.findall(r'r_type="ja_kun">(.*?)<', c)}
+    return Readings(on, kun)
+
+
+def on_reading(share, kanji, rd, prefixed):
+    """Is `share` an on reading of the kanji, allowing the sokuon form (察 さつ ->
+    さっ) and, after a kana prefix, rendaku (ご飯 はん -> ばん)?"""
+    for o in rd.on.get(kanji, ()):
+        forms = {o}
+        if o[-1] in "くつちき":
+            forms.add(o[:-1] + "っ")
+        if prefixed and o[0] in VOICE:
+            forms.add(VOICE[o[0]] + o[1:])
+        if share in forms:
+            return True
+    return False
+
+
+def stratum(orth, reading, rd):
+    """Writing type: compound (two or more kanji, or 々), on-single, kun-single or
+    kun-okurigana. A one-kanji writing is a kun writing if the kanji's share of the
+    reading (`kanji_spans`) together with the kana after it is one of the character's
+    kun readings in KANJIDIC2 (死ぬ: し + ぬ = し.ぬ), or, failing that, if the share is
+    not one of its on readings. A writing whose kana cannot be aligned with the
+    reading is classed by its shape."""
+    ks = [c for c in orth if is_kanji(c)]
+    if len(ks) >= 2 or "々" in orth:
+        return "compound"
+    label = "kun-single" if len(orth) == 1 else "kun-okurigana"
+    spans = kanji_spans(reading, orth)
+    if spans is None:                     # kana do not match the reading: by shape
+        if len(orth) == 1:
+            return "on-single" if reading in rd.on.get(orth, ()) else "kun-single"
+        return "on-single" if sino_verb(reading, orth, rd.on) else label
+    run, s, e = spans[0]
+    share = kata_to_hira(reading)[s:e]
+    i = orth.index(run)
+    prefix, suffix = orth[:i], kata_to_hira(orth[i + len(run):])
+    kun = rd.kun.get(ks[0], ())
+    if share in kun or share + suffix in kun:
+        return label
+    if on_reading(share, ks[0], rd, bool(prefix)):
+        return "on-single"
+    return label
+
+
+# ---- selections shared with native_sets.py and historical_kana.py
+
+def is_verb(pos):
+    """Conjugation-class tags only (v1, v5r, vk, vz, ...); vt/vi mark transitivity,
+    vs = suru-nouns."""
+    return any(re.match(r"v(1|2|4|5|k|n|r|z|-unspec)", p) for p in pos)
+
+
+IRREGULAR_FORMS = {"oK", "iK", "rK"}        # outdated / irregular / rarely used kanji form
+IRREGULAR_READINGS = {"ok", "ik", "rk"}     # the same for the kana form of a reading
+
+
+def usual(l):
+    """A lexeme whose kanji form and reading carry no such tag."""
+    return not l[4] & IRREGULAR_FORMS and not l[6] & IRREGULAR_READINGS
+
+
+def native_verbs(lexemes, rd):
+    """The native-type verb writings: a verb, one kanji, read with a kun reading
+    (not 愛する, 感じる, 記す)."""
+    cache = {}
+    def kun(l):
+        k = (l[0], l[1])
+        if k not in cache:
+            cache[k] = stratum(l[1], l[0], rd) != "on-single"
+        return cache[k]
+    return [l for l in lexemes if is_verb(l[2]) and len(signature(l[1])) == 1 and kun(l)]
+
+
+def distinct_sets(u):
+    """(distinct sets of characters, groups of readings sharing one) of a universe."""
+    by = collections.Counter(frozenset(s) for s in u.values())
+    return len(by), sum(1 for c in by.values() if c > 1)
+
+
 def is_on_writing(reb, sig, on):
     """Can reb be segmented as on readings of the kanji in order? (small DP)"""
     def go(i, k):
@@ -287,36 +394,43 @@ def main():
     args = ap.parse_args()
     lex = load_lexemes(args.data / "JMdict_e")
     lex_exp = load_lexemes(args.data / "JMdict_e", expressions=True)   # for the comparison
-    on, kun = load_readings(args.data / "kanjidic2.xml")
+    rd = readings(args.data / "kanjidic2.xml")
+    on = rd.on
 
-    # conjugation-class tags only (v1, v5r, vk, vz, ...); vt/vi mark transitivity, vs = suru-nouns
-    is_verb = lambda pos: any(re.match(r"v(1|2|4|5|k|n|r|z|-unspec)", p) for p in pos)
     is_noun = lambda pos: any(p.startswith("n") for p in pos)
-    usual = lambda l: not l[4] & {"oK", "iK", "rK"}   # no outdated / irregular / rare kanji form
-    # native-type verb writing: one kanji, not a Sino-Japanese verb (愛する, 感じる)
-    single_verb = lambda l: (is_verb(l[2]) and len(signature(l[1])) == 1
-                             and not sino_verb(l[0], l[1], on))
     def make_subsets(lex):
+        nv = native_verbs(lex, rd)
         return [
         ("all writings", lex),
         ("common writings", [l for l in lex if l[3]]),
         ("verbs (all)", [l for l in lex if is_verb(l[2])]),
         ("verbs (common)", [l for l in lex if is_verb(l[2]) and l[3]]),
         ("nouns (all)", [l for l in lex if is_noun(l[2])]),
-        ("native-type verbs (single kanji)", [l for l in lex if single_verb(l)]),
-        ("native-type verbs, common", [l for l in lex if single_verb(l) and l[3]]),
-        ("all writings, without oK/iK/rK forms", [l for l in lex if usual(l)]),
-        ("native-type verbs, without oK/iK/rK forms", [l for l in lex if single_verb(l) and usual(l)]),
+        ("native-type verbs (single kanji)", nv),
+        ("native-type verbs, common", [l for l in nv if l[3]]),
+        ("all writings, without irregular forms and readings", [l for l in lex if usual(l)]),
+        ("native-type verbs, without irregular forms and readings", [l for l in nv if usual(l)]),
         ]
     subsets = make_subsets(lex)
     lines = ["# Homophone-by-writing universe (F5, from raw JMdict)", "",
              "| subset | readings with ≥ 2 kanji signatures | largest sets |", "|---|---|---|"]
+    unis = {}
     for name, sub in subsets:
-        u = universe(sub)
+        u = unis[name] = universe(sub)
         top = sorted(u, key=lambda r: -len(u[r]))[:5]
         lines.append(f"| {name} | {len(u):,} | " + ", ".join(f"{r} ({len(u[r])})" for r in top) + " |")
-    lines += ["", "Native-type verbs: verb writings with a single kanji, leaving out Sino-Japanese "
-              "verbs read as an on reading + する/ずる/じる/ぜる (愛する, 感じる)."]
+    lines += ["", "Native-type verbs: verb writings with a single kanji that is read with a kun reading "
+              "(the rule of the RQ3 writing types); Sino-Japanese verbs, an on reading with "
+              "する/ずる/じる/ぜる or す (愛する, 感じる, 記す), are left out.",
+              "", "Irregular forms and readings: kanji forms tagged oK / iK / rK and readings tagged "
+              "ok / ik / rk (outdated, irregular or rarely used; 合う read おう). They count in every "
+              "row but the last two."]
+    (da, ga), (dc, gc) = (distinct_sets(unis[k]) for k in
+                          ("native-type verbs (single kanji)", "native-type verbs, common"))
+    lines += ["", f"A set is a reading, not a verb. Native-type verb sets by distinct set of characters: "
+              f"{da:,} of {len(unis['native-type verbs (single kanji)']):,} readings ({ga} groups of readings "
+              f"share one set); among common writings {dc:,} of {len(unis['native-type verbs, common']):,} "
+              f"({gc} groups)."]
 
     # what the two rules remove: the competition rule (sets that differ only in which part
     # is in kana) and the exclusion of expressions (コーヒーを入れる, 気を付ける)

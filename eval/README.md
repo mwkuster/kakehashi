@@ -81,14 +81,26 @@ Result (2026-11-17, 0.2.4 rules): *kun* writings (1,248 pairs) win 93.6% / 89.0%
   of the same homophone set (kun writings, chance = 50%); (C) period re-anchoring:
   modern vs Old Chinese pool percentiles, with the regression-to-the-mean caveat.
   Result (2026-11-17, Unihan): kun writings at the 93rd percentile on average; own character wins 86.6% of 1,594 within-set comparisons (355 sets).
+  A set is a reading, so (B) mixes comparisons between different words (花 / 鼻) with
+  comparisons between facets of one word; since 0.2.5 the report breaks it down by the
+  kind of pair and by the similarity of the two native glosses. Result (2026-12-19,
+  Unihan): pairs of verbs 82.0% (672), neither a verb 89.1% (814), mixed 96.3% (108);
+  by fifths of native-gloss similarity 95.6 · 92.2 · 89.6 · 85.2 · 70.1%; native glosses
+  with cosine ≥ 0.5: 61.0% of 118. (C) also gives the single-control win rate of both
+  sources on the pairs they share (11,585: 87.9% modern, 82.3% Old Chinese).
 - `make universe` → `data/universe_report.md`: F5 universe from raw JMdict,
   search-only forms and expressions excluded, only kanji writings counted (kanji
   and kana: no numerals or symbols, １月), writings compared by which part of the
   reading their kanji stand for, a kanji shared by two runs taken to stand for
-  the same part within one JMdict entry (20,929 readings; 898 native-type verb sets, 187 among common
-  writings; 660 without outdated, irregular and rare forms). The report also gives
-  the counts before the competition and expression rules (32,949; 1,044; 803).
-  Native-type: single-kanji verb writings, without Sino-Japanese verbs (感じる).
+  the same part within one JMdict entry (20,929 readings; 874 native-type verb
+  sets, 184 among common writings; 628 without irregular, outdated and rarely used
+  forms and readings). The report also gives the counts before the competition and
+  expression rules (32,949; 1,015; 766) and the number of distinct sets of
+  characters among the native-type sets (698; among common writings 171).
+  Native-type: single-kanji verb writings read with a kun reading (the rule of
+  the RQ3 writing types, `universe.stratum`), so without Sino-Japanese verbs
+  (感じる, 記す). Forms and readings that JMdict tags as irregular, outdated or
+  rarely used (oK/iK/rK, ok/ik/rk: 合う read おう) count except in the last two rows.
 - `make native-sets` → `data/native_sets.md`: the native-type verb sets of
   `universe.py` listed set by set (same selection), each character with its
   writings and first JMdict gloss; common writings in bold, ° for characters
@@ -128,13 +140,15 @@ Many Wiktionary entries lack the historical spelling, so the script reports
 merger-aware hint would flag, checks the article's worked examples, and reruns
 the RQ3 win rate without the readings of the verified sets.
 
-Result (2026-11-07): of the 187 common native-type sets, 63 contain a syllable
-a merger may have produced (72 contain a kō/otsu syllable), but only える (得 /
-彫), おる (織 / 居・折) and たえる (絶 / 堪・耐) are genuine later-merger sets, plus
-いう / ゆう through variant readings of 言う and 結う. In the full set: 16
-candidates, 5 genuine (also いる 入 / 居・率 and おす 押 / 食), 11 rejected. The
-worked examples (はかる, とる, みる, なおす, こす, かく, きく) each have one historical
-spelling. RQ3 without the verified readings: unchanged (88.4%, 2026-11-08).
+Result (2026-12-19, release 0.2.5): of the 184 common native-type sets, 63
+contain a syllable a merger may have produced (70 contain a kō/otsu syllable),
+but only える (得 / 彫), おる (織 / 居・折) and たえる (絶 / 堪・耐) are genuine
+later-merger sets, plus いう, ゆう and おう through variant readings of 言う, 結う and
+合う (おう was added on a second review). In the full set: 16 candidates, 5 genuine
+(also いる 入 / 居・率 and おす 押 / 食), 11 rejected. The worked examples (はかる, とる,
+みる, なおす, こす, かく, きく) each have one historical spelling. RQ3 without the
+verified readings: unchanged (88.3%). The historical spellings of the review are the
+reviewer's own, not taken from a dictionary.
 
 ## Graph fingerprint (`graph_fingerprint.py`)
 `make graph-fingerprint` → `data/fingerprint/`: one file per node label and per

@@ -158,7 +158,7 @@ targets. Outputs land in `data/`.
 | result | command | output |
 |---|---|---|
 | homophone-by-writing universe and its subsets | `make universe` | `universe_report.md` |
-| list of the native-type verb sets (898 / 187 / 660) | `make native-sets` | `native_sets.md` |
+| list of the native-type verb sets (874 / 184 / 628) | `make native-sets` | `native_sets.md` |
 | RQ3, modern glosses (Unihan) | `make eval-pairs rq3` | `rq3_report.md` |
 | RQ3, Old Chinese glosses (Baxter–Sagart) | `make rq3-period` | `rq3_report_bs.md` |
 | RQ3, Wiktionary glosses | `make rq3-wiktionary` | `rq3_report_wikt.md` |

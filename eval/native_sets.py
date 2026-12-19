@@ -30,7 +30,8 @@ import collections
 import re
 from pathlib import Path
 
-from universe import is_kanji_writing, kata_to_hira, load_lexemes, load_readings, signature, sino_verb, universe
+from universe import (is_kanji_writing, kata_to_hira, load_lexemes, native_verbs, readings, signature,
+                      universe, usual)
 
 GLOSS_WIDTH = 48
 
@@ -105,22 +106,19 @@ def main():
     ap.add_argument("--report", default=None, type=Path)
     args = ap.parse_args()
     lex = load_lexemes(args.data / "JMdict_e")
-    on, _ = load_readings(args.data / "kanjidic2.xml")
+    rd = readings(args.data / "kanjidic2.xml")
     gloss = first_glosses(args.data / "JMdict_e")
 
     # the selection of universe.py (main), unchanged
-    is_verb = lambda pos: any(re.match(r"v(1|2|4|5|k|n|r|z|-unspec)", p) for p in pos)
-    usual = lambda l: not l[4] & {"oK", "iK", "rK"}
-    single_verb = lambda l: (is_verb(l[2]) and len(signature(l[1])) == 1
-                             and not sino_verb(l[0], l[1], on))
-    nv = [l for l in lex if single_verb(l)]
+    nv = native_verbs(lex, rd)
     u_all = universe(nv)
     u_com = universe([l for l in nv if l[3]])
     u_usual = universe([l for l in nv if usual(l)])
 
     # reading -> kanji -> {writings: [(orth, common)], common, usual, gloss}
     sets = {r: collections.OrderedDict() for r in u_all}
-    for reb, keb, pos, pri, inf, *_ in nv:
+    for l in nv:
+        reb, keb, pos, pri = l[:4]
         if reb not in sets or not is_kanji_writing(keb) or signature(keb) not in u_all[reb]:
             continue                                                # competing kanji writings only
         d = sets[reb].setdefault(signature(keb)[0],
@@ -128,7 +126,7 @@ def main():
         if keb not in [w for w, _ in d["writings"]]:
             d["writings"].append((keb, pri))
         d["common"] |= pri
-        d["usual"] |= not inf & {"oK", "iK", "rK"}
+        d["usual"] |= usual(l)
         if d["gloss"] is None:
             d["gloss"] = gloss.get((reb, keb), "")
     for r in u_all:
@@ -154,9 +152,9 @@ def main():
         "selection of `universe.py`.", "",
         f"- native-type verb sets: {len(u_all):,}",
         f"- among common writings: {len(u_com):,}",
-        f"- without outdated, irregular and rarely used kanji forms (oK/iK/rK): {len(u_usual):,}", "",
+        f"- without outdated, irregular and rarely used kanji forms and readings (oK/iK/rK, ok/ik/rk): {len(u_usual):,}", "",
         "A set is a reading with at least two different kanji among its verb writings, each "
-        "writing using a single kanji with okurigana; Sino-Japanese verbs (愛する, 感じる) and "
+        "writing using a single kanji with okurigana; Sino-Japanese verbs (愛する, 感じる, 記す) and "
         "search-only forms are left out, okurigana variants count once. Writings count as "
         "different only if different kanji stand for overlapping parts of the reading "
         "(しびれを切らす / 痺れをきらす is not a set). Some entries are set "
@@ -164,7 +162,7 @@ def main():
         "splits, distinct words and Old Japanese artefacts; nothing is classified.", "",
         "Each character is given with its writings and the first sense of the first JMdict "
         "entry that has the writing. **Bold**: common writing (ke_pri). °: character found only "
-        f"in oK/iK/rK forms. ★: set also counted among common writings. Glosses are cut at "
+        f"in irregular, outdated or rare forms or readings. ★: set also counted among common writings. Glosses are cut at "
         f"about {GLOSS_WIDTH - 3} characters.", "",
         f"## The {len(u_com)} sets among common writings", "",
         "Common writings only, by number of characters, then by reading.", "",
@@ -192,7 +190,7 @@ def main():
     text = "\n".join(lines) + "\n"
     (args.report or args.data / "native_sets.md").write_text(text, encoding="utf-8")
     print(f"native-type verb sets: {len(u_all):,} (common {len(u_com):,}, "
-          f"without oK/iK/rK {len(u_usual):,}) -> {args.report or args.data / 'native_sets.md'}")
+          f"without irregular forms and readings {len(u_usual):,}) -> {args.report or args.data / 'native_sets.md'}")
 
 
 if __name__ == "__main__":
