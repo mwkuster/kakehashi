@@ -23,9 +23,10 @@ GitHub's "Cite this repository" give):
 > Küster, Marc Wilhelm (2026). *kakehashi: A Sign–Concept Mapper for Japanese*.
 > Software. Zenodo. https://doi.org/10.5281/zenodo.23863325
 
-To reproduce the Grafematik 2026 article, use version 0.2.5, the version it
-cites: [10.5281/zenodo.25418482](https://doi.org/10.5281/zenodo.25418482).
-Every release has its own version DOI on Zenodo; earlier versions are 0.2.4
+To reproduce the Grafematik 2026 article, use version 0.2.6, the version it
+cites: [10.5281/zenodo.25425127](https://doi.org/10.5281/zenodo.25425127).
+Every release has its own version DOI on Zenodo; earlier versions are 0.2.5
+([10.5281/zenodo.25418482](https://doi.org/10.5281/zenodo.25418482)), 0.2.4
 ([10.5281/zenodo.24323282](https://doi.org/10.5281/zenodo.24323282)), 0.2.3
 ([10.5281/zenodo.24298697](https://doi.org/10.5281/zenodo.24298697)), 0.2.2
 ([10.5281/zenodo.24058037](https://doi.org/10.5281/zenodo.24058037)), 0.2.1
