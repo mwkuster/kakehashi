@@ -18,7 +18,7 @@ import Kakehashi.Ingest.Kyujitai (confirmedPairs, parseCuratedPairs, shinKyuPair
 import Kakehashi.Ingest.Similarity (SimRow (..), parseScores)
 import Kakehashi.Ingest.Sinitic (SinRow (..), parseSiniticRow)
 import Kakehashi.Ingest.Unihan (parseReadingLine)
-import Kakehashi.Kanji (competes, isKanji, isKanjiWriting, kanjiCodepoints, kanjiSpans)
+import Kakehashi.Kanji (competes, isKanji, isKanjiWriting, kanjiCodepoints, kanjiSignature, kanjiSpans)
 import Kakehashi.Model
 import Kakehashi.OldJapanese (jtkSusceptible, koOtsuMora)
 import Kakehashi.Export.Curation (renderCuration)
@@ -77,6 +77,16 @@ main = hspec $ do
     it "deduplicates a repeated kanji" $
       kanjiCodepoints "段段" `shouldBe` [0x6BB5]
 
+  describe "Kakehashi.Kanji.kanjiSignature" $ do
+    it "gives the two encodings of 剝 塡 頰 𠮟 one signature, in the form of the table" $ do
+      kanjiSignature "剥く"   `shouldBe` kanjiSignature "剝く"
+      kanjiSignature "補填"   `shouldBe` [0x88DC, 0x5861]
+      kanjiSignature "頬張る" `shouldBe` kanjiSignature "頰張る"
+      kanjiSignature "叱る"   `shouldBe` [0x20B9F]
+    it "leaves every other character alone, and kanjiCodepoints keeps the encoding" $ do
+      kanjiSignature "測る"   `shouldBe` [0x6E2C]
+      kanjiCodepoints "剥く"  `shouldBe` [0x5265]
+
   describe "Kakehashi.Kanji.kanjiSpans" $ do
     it "aligns a kanji with the part of the reading it stands for" $ do
       kanjiSpans "しびれをきらす" "しびれを切らす" `shouldBe` Just [("切", 4, 5)]
@@ -109,6 +119,8 @@ main = hspec $ do
       competes False (Just [("風", 0, 2)]) (Just [("風邪", 0, 2)]) `shouldBe` True
     it "is true when a writing cannot be aligned" $
       competes True Nothing (Just [("人", 0, 2)]) `shouldBe` True
+    it "is false for the two encodings of one character (剥 / 剝)" $
+      competes False (Just [("剥", 0, 1)]) (Just [("剝", 0, 1)]) `shouldBe` False
 
   describe "Kakehashi.Kanji.isKanji" $ do
     it "accepts a CJK Unified ideograph" $
@@ -170,6 +182,16 @@ main = hspec $ do
       fmap hsSize (refineSet 2 ("ところどころ", [raw "所々" "n", raw "処々" "n"])) `shouldBe` Just 2
     it "keeps different words with nested kanji as a set (風 'wind' / 風邪 'a cold')" $
       fmap hsSize (refineSet 2 ("かぜ", [rawE "1" "風" "n", rawE "2" "風邪" "n"])) `shouldBe` Just 2
+    it "does not make a set of the two encodings of one character" $ do
+      -- 剥がす / 剥す / 剝がす: one character, JIS form and form of the table
+      refineSet 2 ("はがす", [raw "剥がす" "v5s", raw "剥す" "v5s", raw "剝がす" "v5s"]) `shouldBe` Nothing
+      -- 向く beside 剥く / 剝く: two characters, not three
+      let hs = fromJust $ refineSet 2 ("むく", [raw "向く" "v5k", rawE "2" "剥く" "v5k", rawE "2" "剝く" "v5k"])
+      hsSize hs `shouldBe` 2
+      -- the signs are those of the representative writing, as encoded
+      map wSigns (hsWritings hs) `shouldBe` [["剝"], ["向"]]
+      fmap (map wSigns . hsWritings) (refineSet 2 ("むく", [raw "向く" "v5k", rawE "2" "剥く" "v5k"]))
+        `shouldBe` Just [["剥"], ["向"]]
     it "carries the representative's priority through the collapse" $ do
       let hs = fromJust $ refineSet 2 ("はかる",
             [ RawWriting "測る" (Just "v5r") (Just "ichi1,news1") (Just "to measure") ["1600650"]

@@ -7,6 +7,9 @@
 -- Set membership is by distinct __kanji signature__, not raw orthography:
 --
 --   * okurigana variants of one kanji collapse (上がる / 上る / 上ル → 上);
+--   * so do the two encodings of 剝, 塡, 頰 and 𠮟 ('kanjiSignature'): the list of
+--     characters for general use prints these forms, JIS X 0208 has 剥, 填, 頬
+--     and 叱, and 剥がす / 剝がす is one writing in two encodings, not a set;
 --   * only kanji writings count ('isKanjiWriting'): purely phonetic writings
 --     (kana, ４, ＣＤ…) are dropped, so a word's kana spelling is not counted
 --     beside its kanji (the こう/公 case), and so are forms with numerals or
@@ -52,7 +55,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Kakehashi.Bolt (Pipe, Record, Value (..), queryP, run)
 
-import Kakehashi.Kanji (competes, isKanjiWriting, kanjiCodepoints, kanjiSpans)
+import Kakehashi.Kanji (competes, isKanjiWriting, kanjiCodepoints, kanjiSignature, kanjiSpans)
 
 -- | One distinct-kanji writing within a homophone set.
 data Writing = Writing
@@ -188,36 +191,39 @@ competingWritings phon raws =
       , or [ sig /= sig' && competes (sameWord w w') sp sp' | (w', sig', sp') <- annotated ] ]
   where
     sameWord a b = any (`elem` rwEntries b) (rwEntries a)
-    annotated = [ (w, kanjiCodepoints o, kanjiSpans phon o)
+    annotated = [ (w, kanjiSignature o, kanjiSpans phon o)
                 | w <- raws, let o = rwOrthography w, isKanjiWriting o ]
 
 -- | Group writings by kanji signature (first-occurrence order preserved),
 -- dropping any with no kanji. Within a group the shortest orthography is the
 -- representative; the rest become variants. Result sorted by representative.
+-- The signature is in the form of the table ('kanjiSignature'), so the two
+-- encodings of 剝 塡 頰 𠮟 fall into one group; a writing's signs ('wSigns') are
+-- the characters of its representative as they are encoded.
 collapseWritings :: [RawWriting] -> [Writing]
 collapseWritings raws =
   sortOn wOrthography
-    [ mkWriting sig group
-    | (sig, group) <- Map.toList grouped
+    [ mkWriting group
+    | group <- Map.elems grouped
     ]
   where
     grouped :: Map [Int] [RawWriting]
     grouped = Map.fromListWith (++)
       [ (sig, [w])
       | w <- raws
-      , let sig = kanjiCodepoints (rwOrthography w)
+      , let sig = kanjiSignature (rwOrthography w)
       , not (null sig)
       ]
 
-mkWriting :: [Int] -> [RawWriting] -> Writing
-mkWriting sig group =
+mkWriting :: [RawWriting] -> Writing
+mkWriting group =
   Writing
     { wOrthography = rwOrthography primary
     , wVariants    = map rwOrthography rest
     , wPos         = rwPos primary
     , wPriority    = rwPriority primary
     , wGloss       = rwGloss primary
-    , wSigns       = map (T.singleton . chr) sig
+    , wSigns       = map (T.singleton . chr) (kanjiCodepoints (rwOrthography primary))
     }
   where
     ordered          = sortOn (\w -> (T.length (rwOrthography w), rwOrthography w)) group

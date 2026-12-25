@@ -112,7 +112,7 @@ shared under CC BY-SA. The Baxter–Sagart dataset has no redistribution licence
 Download it yourself, keep it in `data/`, and do not redistribute it or graph
 dumps that contain it. Results that depend on it can be reproduced only by
 readers who obtain the file themselves. `mappings/kyujitai.tsv` (a curated list
-of shinjitai → kyūjitai pairs that Unihan omits) is original work under the code's licence (GPL v3 or later). `mappings/expressions.tsv` quotes JMdict entry numbers and writings, which remain under JMdict's CC BY-SA licence.
+of shinjitai → kyūjitai pairs that Unihan omits) is original work under the code's licence (GPL v3 or later). `mappings/expressions.tsv` quotes JMdict entry numbers and writings, which remain under JMdict's CC BY-SA licence. `mappings/joyo_2010_revision.tsv` lists the characters that the Cabinet notification of 2010 added to and removed from the list of characters for general use.
 
 **Quotations in the tests.** The unit tests (`test/Spec.hs`) quote a few
 individual entries as test data: glosses from JMdict and KANJIDIC2 (© EDRDG,
@@ -160,7 +160,7 @@ targets. Outputs land in `data/`.
 | result | command | output |
 |---|---|---|
 | homophone-by-writing universe and its subsets | `make universe` | `universe_report.md` |
-| list of the native-type verb sets (874 / 178 / 628) | `make native-sets` | `native_sets.md` |
+| list of the native-type verb sets (868 / 178 / 624) | `make native-sets` | `native_sets.md` |
 | RQ3, modern glosses (Unihan) | `make eval-pairs rq3` | `rq3_report.md` |
 | RQ3, Old Chinese glosses (Baxter–Sagart) | `make rq3-period` | `rq3_report_bs.md` |
 | RQ3, Wiktionary glosses | `make rq3-wiktionary` | `rq3_report_wikt.md` |
@@ -170,13 +170,26 @@ targets. Outputs land in `data/`.
 | RQ3 without shared gloss words (circularity check) | `make rq3-overlap` | `rq3_overlap.md` |
 | stability of the random controls across seeds | `make rq3-seeds` | `rq3_seeds.md` |
 | distribution figure data | `make fig-rq3` | `fig_rq3_hist.csv` |
-| encoding vs decoding (gloss readings) | `make fossil` | `fossil_report.md` |
+| encoding vs decoding (gloss readings), also for the list of characters as it stood before 2010 | `make fossil` | `fossil_report.md` |
 | later kana mergers (wo/o, wi/i, we/e, medial h) in the native-type sets | `make historical-kana` | `historical_kana.md` |
+| check of the article's numbers against all of these reports | `make check-article ARTICLE=…` | (terminal) |
+
+`make check-article ARTICLE=path/to/article.md` rebuilds, for every number the article quotes,
+the wording it should contain from the reports and looks for it in the article's Markdown
+source; it fails if a report and the text have drifted apart. The article's source is not
+part of this repository.
 
 *Frequent* (common) writings are pairs of which JMdict tags both the kanji form (`ke_pri`)
 and the reading (`re_pri`). Since 0.2.6 the graph stores this as `Lexeme.frequent`; a graph
 built with an earlier version needs `make ingest-jmdict` once more. A tagged kanji form in a
 reading without a tag (合う read おう) is kept as a category of its own.
+
+Four characters have two encodings: the list of characters for general use prints 剝, 塡, 頰
+and 𠮟, JIS X 0208 has 剥, 填, 頬 and 叱, and JMdict often gives a word in both. Since 0.2.7
+the two forms count as one character: 剥がす / 剝がす is one writing, not a set, and a reading
+is written if JMdict has it in either form. The frequent sets and the RQ3 results are the
+same as in 0.2.6 (JMdict marks only one of the two forms as frequent); the counts over all
+writings are slightly lower (20,877 readings instead of 20,929).
 
 `universe`, `native-sets` and `fossil` read the raw files directly and need no database.
 `historical-kana` reads the raw files for the sets, but its RQ3 check needs
@@ -202,6 +215,7 @@ cypher/                Schema (constraints + indexes), applied by init-db
 eval/                  Python evaluator and raw-file analyses (see eval/README.md)
 mappings/kyujitai.tsv  Curated shinjitai → kyūjitai pairs
 mappings/expressions.tsv  JMdict entries that count as expressions without an exp tag (目につく)
+mappings/joyo_2010_revision.tsv  Characters added to and removed from the jōyō list in 2010
 deploy/                compose.yaml (Neo4j 4.4)
 docs/                  Data model
 test/                  hspec test suite

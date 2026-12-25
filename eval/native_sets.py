@@ -8,7 +8,8 @@ selection, so the counts can be looked up set by set:
   * a set = a reading with >= 2 kanji signatures among its verb writings;
   * native-type = each writing uses a single kanji (with okurigana) and is not
     a Sino-Japanese verb (愛する, 感じる);
-  * search-only forms are skipped, okurigana variants count once, and only
+  * search-only forms are skipped, okurigana variants count once, so do the two
+    encodings of 剝 塡 頰 𠮟 (`universe.TABLE_FORM`), and only
     kanji writings count (`universe.is_kanji_writing`);
   * writings compete only if different kanji stand for overlapping parts of
     the reading (`universe.kanji_spans`), so しびれを切らす / 痺れをきらす is
@@ -159,7 +160,8 @@ def main():
         f"- without outdated, irregular and rarely used kanji forms and readings (oK/iK/rK, ok/ik/rk): {len(u_usual):,}", "",
         "A set is a reading with at least two different kanji among its verb writings, each "
         "writing using a single kanji with okurigana; Sino-Japanese verbs (愛する, 感じる, 記す) and "
-        "search-only forms are left out, okurigana variants count once. Writings count as "
+        "search-only forms are left out, okurigana variants count once, and so do the two "
+        "encodings of 剝, 塡, 頰 and 𠮟 (剥, 填, 頬, 叱). Writings count as "
         "different only if different kanji stand for overlapping parts of the reading "
         "(しびれを切らす / 痺れをきらす is not a set). Some entries are set "
         "phrases that JMdict tags as verbs (コーヒーを入れる). The list mixes single-word "

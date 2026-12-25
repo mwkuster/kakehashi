@@ -5,6 +5,8 @@ module Kakehashi.Kanji
   , isKana
   , isKanjiWriting
   , kanjiCodepoints
+  , tableForm
+  , kanjiSignature
   , kataToHira
   , normKana
   , kanjiSpans
@@ -40,11 +42,34 @@ isKanjiWriting :: Text -> Bool
 isKanjiWriting t =
   T.any (isKanji . ord) t && T.all (\c -> isKanji (ord c) || isKana c || c == '々') t
 
--- | The distinct kanji codepoints of a string, in first-occurrence order.
--- Doubles as a word's "kanji signature": writings that differ only in
--- okurigana (測る vs 測ル) share one signature, while 山川 and 川山 differ.
+-- | The distinct kanji codepoints of a string, in first-occurrence order: the
+-- characters a word is written with, as they are encoded (the ingest links a
+-- writing to these signs).
 kanjiCodepoints :: Text -> [Int]
 kanjiCodepoints = nub . filter isKanji . map ord . T.unpack
+
+-- | Four characters have two encodings. The list of characters for general use
+-- (2010) prints 剝, 塡, 頰 and 𠮟; JIS X 0208, and with it most text, has 剥, 填,
+-- 頬 and 叱. The table allows either form (表の見方及び使い方, 付: the forms of
+-- information devices; for 𠮟 / 叱, （付）字体についての解説, 第１の４: one
+-- character in two variant forms), and JMdict lists both for many words.
+-- 'tableForm' maps the JIS form to the form of the table and leaves every
+-- other codepoint alone. The same table as @eval/universe.py@'s @TABLE_FORM@.
+tableForm :: Int -> Int
+tableForm c = case c of
+  0x5265 -> 0x525D    -- 剥 -> 剝
+  0x586B -> 0x5861    -- 填 -> 塡
+  0x982C -> 0x9830    -- 頬 -> 頰
+  0x53F1 -> 0x20B9F   -- 叱 -> 𠮟
+  _      -> c
+
+-- | A word's "kanji signature": its distinct kanji in first-occurrence order,
+-- in the form of the table ('tableForm'). Writings that differ only in
+-- okurigana (測る vs 測ル) or in the encoding of one of the four characters
+-- (剥く vs 剝く) share one signature, while 山川 and 川山 differ. Sets are made of
+-- signatures: one character in two encodings is not two characters.
+kanjiSignature :: Text -> [Int]
+kanjiSignature = nub . map tableForm . kanjiCodepoints
 
 -- | Katakana ァ–ヶ to hiragana (ー and other marks unchanged).
 kataToHira :: String -> String
@@ -128,5 +153,5 @@ competes sameWord (Just sa) (Just sb) =
          && not (sameWord && (ka `Set.isSubsetOf` kb || kb `Set.isSubsetOf` ka))
      | (ra, s1, e1) <- sa, (rb, s2, e2) <- sb
      , let ka = kanjiSet ra, let kb = kanjiSet rb ]
-  where kanjiSet = Set.fromList . filter isKanji . map ord . T.unpack
+  where kanjiSet = Set.fromList . map tableForm . filter isKanji . map ord . T.unpack
 competes _ _ _ = True

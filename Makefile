@@ -1,4 +1,4 @@
-.PHONY: build test neo4j-up neo4j-down init-db ingest ingest-kanjidic ingest-jmdict ingest-unihan ingest-baxter-sagart bridge-kyujitai ingest-wiktionary rq3-wiktionary rq3-rare homophones homophones-paper worksheet curate align eval-pairs rq3-venv rq3 sim-load rq3-period fossil rq3-strata rq3-controls universe native-sets fig-rq3 rq3-overlap rq3-seeds report historical-kana graph-fingerprint clean
+.PHONY: build test neo4j-up neo4j-down init-db ingest ingest-kanjidic ingest-jmdict ingest-unihan ingest-baxter-sagart bridge-kyujitai ingest-wiktionary rq3-wiktionary rq3-rare homophones homophones-paper worksheet curate align eval-pairs rq3-venv rq3 sim-load rq3-period fossil rq3-strata rq3-controls universe native-sets fig-rq3 rq3-overlap rq3-seeds report historical-kana graph-fingerprint check-article clean
 
 build:
 	cabal build all
@@ -102,7 +102,9 @@ report:
 clean:
 	cabal clean
 
-# Encoding vs decoding ("fossil" hypothesis): gloss readings in the kun network.
+# Encoding vs decoding ("fossil" hypothesis): gloss readings in the kun network,
+# for today's list of characters and for the list as it stood before 2010
+# (mappings/joyo_2010_revision.tsv).
 # Reads data/kanjidic2.xml, data/JMdict_e, data/baxter_sagart.tsv; stdlib only.
 fossil:
 	python3 eval/fossil.py --data data --report data/fossil_report.md
@@ -174,3 +176,12 @@ historical-kana: data/eval_pairs.csv
 # with another driver or Neo4j version: diff the SUMMARY.txt of two runs.
 graph-fingerprint:
 	python3 eval/graph_fingerprint.py --out data/fingerprint
+
+# Check the numbers of the article against the reports in data/: every figure the
+# article quotes is rebuilt from the reports and looked for in the article's Markdown
+# source. Run it after the targets above, e.g.
+#   make check-article ARTICLE=~/docs/article/kuester_grafematik2026.md
+ARTICLE ?=
+check-article:
+	@test -n "$(ARTICLE)" || { echo "usage: make check-article ARTICLE=path/to/the/article.md" >&2; exit 2; }
+	python3 eval/check_article.py --article "$(ARTICLE)" --data data

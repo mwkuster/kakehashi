@@ -38,15 +38,23 @@ reading) pair it checks whether JMdict has a written form with that kanji and
 reading (search-only forms do not count); pairs without one are *gloss
 readings*. Verbs are native words that KANJIDIC2 gives with okurigana and that
 end in -u. Reports their share by pattern
-class and degree, plus Baxter–Sagart coverage.
+class and degree, plus Baxter–Sagart coverage. A reading counts as written if
+JMdict has it with either encoding of 剝, 塡, 頰 and 𠮟 (剥, 填, 頬, 叱).
+
+The shares depend on the list of characters. KANJIDIC2 marks today's list, the
+revision of 2010. Section 5 of the report repeats the count for the list as it
+stood before, with the 196 added and 5 removed characters of
+`mappings/joyo_2010_revision.tsv`.
 
 ```sh
 make fossil              # -> data/fossil_report.md (stdlib only, no Neo4j)
 ```
 
-Result (2026-11-01, search-only forms excluded): gloss readings make up 4.8%
-of 1:1 pairs but 25.2% where both kanji and native word are polyvalent (はかる:
-6 of 12 kanji gloss-only).
+Result (2026-12-25, release 0.2.7): gloss readings make up 4.8%
+of 1:1 pairs but 25.1% where both kanji and native word are polyvalent (はかる:
+6 of 12 kanji gloss-only); 16.7% of all 3,540 pairs. The 196 characters added
+in 2010 have 44.2% gloss readings, the others 13.3%; on the list before 2010
+the shares are 3.9% and 20.8% (13.3% of 3,160 pairs).
 Both degrees contribute, so the *direction* of alignment cannot be inferred
 from synchronic data; diachronic attestation would be needed.
 
@@ -97,14 +105,17 @@ forms in a reading that JMdict does not mark as frequent (合う read おう, �
   search-only forms and expressions excluded, only kanji writings counted (kanji
   and kana: no numerals or symbols, １月), writings compared by which part of the
   reading their kanji stand for, a kanji shared by two runs taken to stand for
-  the same part within one JMdict entry (20,929 readings; 874 native-type verb
-  sets, 178 among common writings; 628 without irregular, outdated and rarely used
+  the same part within one JMdict entry (20,877 readings; 868 native-type verb
+  sets, 178 among common writings; 624 without irregular, outdated and rarely used
   forms and readings). Common writings are pairs of which JMdict tags the kanji
   form and the reading; tagged kanji forms in any reading are reported as a
   category of their own (2,993 readings against 2,728; 184 native-type sets
   against 178). The report also gives the counts before the competition and
-  expression rules (32,949; 1,015; 766) and the number of distinct sets of
-  characters among the native-type sets (698; among common writings 168).
+  expression rules (32,912; 1,009; 762) and the number of distinct sets of
+  characters among the native-type sets (695; among common writings 168).
+  The two encodings of 剝, 塡, 頰 and 𠮟 (JIS forms 剥, 填, 頬, 叱) count as one
+  character (`universe.TABLE_FORM`); the report says what they would add if
+  kept apart (20,929 readings, 874 and 628 sets, as up to 0.2.6).
   Native-type: single-kanji verb writings read with a kun reading (the rule of
   the RQ3 writing types, `universe.stratum`), so without Sino-Japanese verbs
   (感じる, 記す). Forms and readings that JMdict tags as irregular, outdated or
@@ -157,6 +168,22 @@ the full set: 16 candidates, 5 genuine (also いる 入 / 居・率 and おす �
 rejected. The worked examples (はかる, とる, みる, なおす, こす, かく, きく) each have one
 historical spelling. RQ3 without the verified readings: unchanged (88.3%). The
 historical spellings of the review are the reviewer's own, not taken from a dictionary.
+
+## Checking the article (`check_article.py`)
+`make check-article ARTICLE=path/to/article.md` compares the article with the
+reports in `data/`. For every number the article quotes, the script rebuilds the
+wording the article should contain from the reports (a table row, a sentence
+with its figures) and looks for it in the article's Markdown source, the file
+assembled for pandoc. Three kinds of check: *wording* (the sentence must occur),
+*consistent* (a rounded statement such as "some 870", "about 93%" or a bound
+"p < 10⁻⁶⁵" must agree with the exact figure) and *pinned* (where the article
+romanises or paraphrases, as for the largest sets, the report must still say what
+the sentence was written from). It also checks the unit-test count, the release
+and DOI against `CITATION.cff`, and that every `make` target the article names
+exists. Exit status 1 if a check fails, 2 if a report is missing; `-v` lists
+every check. The checks follow the article as published with release 0.2.7 (106
+checks, all passing); a rewritten sentence needs its check adjusted. Standard
+library only; the article's source is not part of this repository.
 
 ## Graph fingerprint (`graph_fingerprint.py`)
 `make graph-fingerprint` → `data/fingerprint/`: one file per node label and per

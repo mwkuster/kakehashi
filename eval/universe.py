@@ -12,6 +12,10 @@ the counts can be split further:
     contain is counted on its own. The first sense decides, since some verbs
     (上がる) have an exp sense further down;
   * a writing's signature = its distinct kanji in order of first occurrence;
+  * the two encodings of 剝, 塡, 頰 and 𠮟 count as one character (`TABLE_FORM`):
+    the list of characters for general use prints these four in a form that
+    differs from the one of JIS X 0208 (剥, 填, 頬, 叱), JMdict often gives a word
+    in both, and 剥がす / 剝がす is one writing, not a set;
   * only kanji writings count (`is_kanji_writing`): forms without kanji are
     dropped, and so are forms with numerals, Latin letters or other symbols
     (１月 beside 一月, Ｘ線), which are not kanji writings of the word;
@@ -67,9 +71,22 @@ def is_kanji(ch):
             or 0xF900 <= c <= 0xFAFF or 0x20000 <= c <= 0x2FFFF)
 
 
+# Four characters have two encodings. The list of characters for general use (2010)
+# prints 剝, 塡, 頰 and 𠮟; JIS X 0208, and with it most text, has 剥, 填, 頬 and 叱.
+# The table allows either form (表の見方及び使い方, 付: the forms of information devices, "頰・
+# 賭・剝 … 頬・賭・剥 など"; for 𠮟 / 叱, （付）字体についての解説, 第１の４: one character in
+# two variant forms).
+# JMdict lists both forms for many words. For the sets they are one character; the same
+# table as Kakehashi.Kanji.tableForm.
+TABLE_FORM = {"剥": "剝", "填": "塡", "頬": "頰", "叱": "𠮟"}
+
+
 def signature(orth):
+    """The distinct kanji of a writing in order of first occurrence, in the form of
+    the table (`TABLE_FORM`): 剥く and 剝く have one signature."""
     seen = []
     for ch in orth:
+        ch = TABLE_FORM.get(ch, ch)
         if is_kanji(ch) and ch not in seen:
             seen.append(ch)
     return tuple(seen)
@@ -94,15 +111,14 @@ def sino_verb(reb, keb, on):
     One-mora す forms (期す きす) are not detected here, because the same shape
     occurs in native verbs (差す さす); `stratum` tells them apart by the kun
     readings of the character and is what the analyses use."""
-    sig = signature(keb)
-    if len(sig) != 1 or not keb.startswith(sig[0]):
+    if len(signature(keb)) != 1 or not is_kanji(keb[0]):
         return False
     tail = keb[1:]
     if tail not in SINO_VERB_TAILS or not reb.endswith(tail):
         return False
     stem = reb[: len(reb) - len(tail)]
     return any(stem == o or (o[-1] in "くつちき" and stem == o[:-1] + "っ")
-               for o in on.get(sig[0], ()))
+               for o in on.get(keb[0], ()))
 
 
 VOICE = dict(zip("かきくけこさしすせそたちつてとはひふへほ", "がぎぐげござじずぜぞだぢづでどばびぶべぼ"))
@@ -227,7 +243,7 @@ def kanji_spans(reb, orth):
 
 
 def kanji_set(run):
-    return {c for c in run if is_kanji(c)}
+    return {TABLE_FORM.get(c, c) for c in run if is_kanji(c)}
 
 
 def compete(sa, sb, same_word=True):
@@ -447,6 +463,19 @@ def main():
               "", "Irregular forms and readings: kanji forms tagged oK / iK / rK and readings tagged "
               "ok / ik / rk (outdated, irregular or rarely used; 合う read おう). They count in every "
               "row but the last two."]
+    # the two encodings of 剝 塡 頰 𠮟 count as one character: what they would add if kept apart
+    forms = dict(TABLE_FORM)
+    TABLE_FORM.clear()
+    try:
+        apart = {name: len(universe(sub)) for name, sub in subsets}
+    finally:
+        TABLE_FORM.update(forms)
+    rows = ["all writings", "common writings", "native-type verbs (single kanji)", "native-type verbs, common",
+            "native-type verbs, without irregular forms and readings"]
+    lines += ["", "Two encodings of one character: the list of characters for general use prints "
+              + ", ".join(forms.values()) + "; JIS X 0208 has " + ", ".join(forms) + ". JMdict often gives a word in "
+              "both forms (剥がす / 剝がす). They count as one character. Kept apart they would make more sets: "
+              + "; ".join(f"{name} {apart[name]:,} instead of {len(unis[name]):,}" for name in rows) + "."]
     npairs = sum(1 for l in lex if is_kanji_writing(l[1]) and frequent_form(l))
     nfreq = sum(1 for l in lex if is_kanji_writing(l[1]) and frequent(l))
     wide, strict = unis["native-type verbs, common forms in any reading"], unis["native-type verbs, common"]
