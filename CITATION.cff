@@ -17,8 +17,11 @@ identifiers:
     value: 10.5281/zenodo.23863325
     description: "Concept DOI: all versions (resolves to the latest)"
   - type: doi
+    value: 10.5281/zenodo.25633160
+    description: "Version 0.2.7, the version used for the Grafematik 2026 article"
+  - type: doi
     value: 10.5281/zenodo.25425127
-    description: "Version 0.2.6, the version used for the Grafematik 2026 article"
+    description: "Version 0.2.6"
   - type: doi
     value: 10.5281/zenodo.25418482
     description: "Version 0.2.5"
